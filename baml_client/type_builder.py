@@ -177,4 +177,4 @@ class MessageProperties:
 
 
 
-__all__ = ["TypeBuilder"]
+__all__ = ["TypeBuilder"]

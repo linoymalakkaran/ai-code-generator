@@ -15,16 +15,16 @@ class Message {
     content string
 }
 
-client<llm> OpenAIClient {
-  provider openai
+client<llm> GoogleClient {
+  provider google-ai
   options {
-    model o4-mini
-    api_key env.OPENAI_API_KEY
+    model "gemini-2.5-pro"
+    api_key env.GOOGLE_API_KEY
   }
 }
 
 function EditCode(history: Message[], feedback: string, code_files: File[], package_json: string) -> CodeChanges {
-    client OpenAIClient
+    client GoogleClient
 
     prompt #"
     {{ _.role("system") }}

@@ -53,3 +53,4 @@ class File(BaseModel):
 class Message(BaseModel):
     role: str
     content: str
+

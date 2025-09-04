@@ -22,9 +22,10 @@ export class WebSocketBus {
   }
 
   private websocketUrl(): string {
-    const url = new URL(this.config.url);
-    url.searchParams.set("auth_token", this.config.token);
-    return url.toString();
+    // For local Docker setup, we don't need authentication
+    // The URL should include session ID in the path
+    const sessionId = this.config.sessionId || 'default';
+    return `${this.config.url}/${sessionId}`;
   }
 
   public async connect(): Promise<WebSocket> {

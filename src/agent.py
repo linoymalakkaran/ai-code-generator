@@ -175,7 +175,7 @@ async def _load_agent():
     image=Image(
         python_packages="requirements.txt", python_version=PythonVersion.Python312
     ),
-    secrets=["OPENAI_API_KEY"],
+    secrets=["GOOGLE_API_KEY"],
     concurrent_requests=1000,
     keep_warm_seconds=300,
 )

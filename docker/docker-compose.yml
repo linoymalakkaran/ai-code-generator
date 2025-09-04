@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  # Main application server
+  app-server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.server
+    ports:
+      - "8000:8000"
+    environment:
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ../src:/app/src
+      - ../baml_client:/app/baml_client
+    networks:
+      - lovable-network
+
+  # Frontend development server
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: ../docker/Dockerfile.frontend
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_APP_SERVER_URL=http://localhost:8000
+    volumes:
+      - ../frontend/src:/app/src
+      - ../frontend/public:/app/public
+    networks:
+      - lovable-network
+
+networks:
+  lovable-network:
+    driver: bridge
+
+volumes:
+  docker_sock:

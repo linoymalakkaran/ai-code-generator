@@ -49,3 +49,4 @@ class File(BaseModel):
 class Message(BaseModel):
     role: Optional[str] = None
     content: Optional[str] = None
+
