@@ -9,7 +9,7 @@ from beam import Image, PythonVersion, realtime
 from baml_client.sync_client import BamlSyncClient, b
 from baml_client.types import Message as ConvoMessage
 
-from .tools import create_app_environment, edit_code, load_code
+from tools import create_app_environment, edit_code, load_code, create_file_from_plan, get_sandbox_url
 
 
 class MessageType(Enum):
@@ -70,18 +70,17 @@ class Agent:
 
     async def create_app_environment(self, session_id: str):
         if session_id not in self.session_data:
-            self.session_data[session_id] = create_app_environment()
+            result = create_app_environment(session_id)
+            self.session_data[session_id] = result
             return False
 
         return True
 
     async def load_code(self, *, session_id: str):
-        sandbox_id = self.session_data[session_id]["sandbox_id"]
-        return load_code(sandbox_id)
+        return load_code(session_id)
 
     async def edit_code(self, *, session_id: str, code_map: dict):
-        sandbox_id = self.session_data[session_id]["sandbox_id"]
-        return edit_code(sandbox_id, code_map)
+        return edit_code(session_id, code_map)
 
     async def add_to_history(self, user_feedback: str, agent_plan: str):
         self.history.append(
@@ -93,7 +92,7 @@ class Agent:
 
         self.history.append(
             {
-                "role": "assistant",
+                "role": "model",
                 "content": agent_plan,
             }
         )
@@ -197,6 +196,10 @@ async def handler(event, context):
 
             data = agent.session_data[session_id]
             data["exists"] = exists
+            
+            # Add container URL if available
+            if "container_info" in data:
+                data["container_url"] = data["container_info"].get("url", "")
 
             return Message.new(
                 MessageType.INIT,

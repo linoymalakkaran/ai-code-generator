@@ -9,7 +9,8 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - GOOGLE_API_KEY=AIzaSyC8Tak6Mr4gfLRbEfY8bke_BI0vClRHv5E
+     
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ../src:/app/src

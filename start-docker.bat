@@ -24,18 +24,25 @@ if not exist "frontend\.env" (
     echo ✅ Created frontend\.env
 )
 
-REM Create .env file for Docker Compose if it doesn't exist
+REM Create .env file for Docker Compose if it doesn't exist or if API key is placeholder
 if not exist ".env" (
     echo 📝 Creating .env file for Docker Compose...
     set /p GOOGLE_API_KEY="Enter your Google API key: "
     echo GOOGLE_API_KEY=%GOOGLE_API_KEY% > .env
     echo ✅ Created .env file
+) else (
+    findstr /C:"YOUR_GOOGLE_API_KEY_HERE" .env >nul
+    if not errorlevel 1 (
+        echo 🔑 Please update your Google API key...
+        set /p GOOGLE_API_KEY="Enter your Google API key: "
+        echo GOOGLE_API_KEY=%GOOGLE_API_KEY% > .env
+        echo ✅ Updated .env file with new API key
+    )
 )
 
 REM Build and start services
 echo 🏗️  Building and starting services...
-cd docker
-docker-compose up --build
+docker-compose -f docker/docker-compose.yml up --build
 
 echo 🎉 Lovable Clone is running!
 echo 📱 Frontend: http://localhost:5173

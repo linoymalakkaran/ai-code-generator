@@ -102,6 +102,10 @@ const Create = () => {
       if (typeof message.data.url === "string" && message.data.sandbox_id) {
         setIframeUrl(message.data.url);
         setIframeError(false);
+      } else if (typeof message.data.container_url === "string") {
+        // Handle new container-based URL
+        setIframeUrl(message.data.container_url);
+        setIframeError(false);
       }
 
       // Check if sandbox already exists

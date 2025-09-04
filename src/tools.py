@@ -1,105 +1,132 @@
-import tempfile
-from pathlib import Path
+import logging
+from typing import Dict, List, Any, Tuple
+from docker_tools import sandbox_manager
 
-from beam import Image, Sandbox
+logger = logging.getLogger(__name__)
 
-image = (
-    Image()
-    .from_registry("node:20")
-    .add_commands(
-        [
-            "apt-get update && apt-get install -y git curl",
-            "git clone https://github.com/beam-cloud/react-vite-shadcn-ui.git /app",
-            "cd /app && rm -f pnpm-lock.yaml && npm install && echo 'npm install done........'",
-            "cd /app && npm install @tanstack/react-query react-router-dom recharts sonner zod react-hook-form @hookform/resolvers date-fns uuid",
-        ]
-    )
-)
+def create_app_environment():
+    """
+    Create a new Docker sandbox environment for the user session.
+    This creates a new React container where the AI-generated code will run.
+    """
+    try:
+        result = sandbox_manager.create_app_environment()
+        logger.info(f"Created Docker sandbox: {result}")
+        return result
+    except Exception as e:
+        logger.error(f"Error creating Docker sandbox: {e}")
+        return {
+            "status": "error", 
+            "message": f"Failed to create sandbox: {str(e)}"
+        }
 
-DEFAULT_CODE_PATH = "/app/src"
-DEFAULT_PROJECT_ROOT = "/app"
+def load_code(sandbox_id: str) -> Tuple[Dict[str, str], str]:
+    """
+    Load code from the Docker sandbox container.
+    """
+    try:
+        code_map, package_json = sandbox_manager.load_code(sandbox_id)
+        logger.info(f"Loaded code from sandbox {sandbox_id}")
+        return code_map, package_json
+    except Exception as e:
+        logger.error(f"Error loading code from sandbox {sandbox_id}: {e}")
+        return {}, "{}"
 
+def edit_code(sandbox_id: str, code_map: Dict[str, str]) -> Dict[str, Any]:
+    """
+    Edit code in the Docker sandbox container.
+    """
+    try:
+        result = sandbox_manager.edit_code(sandbox_id, code_map)
+        logger.info(f"Successfully edited {len(code_map)} files in sandbox {sandbox_id}")
+        return result
+    except Exception as e:
+        logger.error(f"Error editing code in sandbox {sandbox_id}: {e}")
+        return {
+            "status": "error",
+            "message": f"Failed to edit code: {str(e)}"
+        }
 
-def create_app_environment() -> dict:
-    print("Creating app environment...")
+def cleanup_sandbox(sandbox_id: str):
+    """
+    Clean up the Docker sandbox container.
+    """
+    try:
+        sandbox_manager.cleanup_sandbox(sandbox_id)
+        logger.info(f"Cleaned up sandbox {sandbox_id}")
+    except Exception as e:
+        logger.error(f"Error cleaning up sandbox {sandbox_id}: {e}")
 
-    sandbox = Sandbox(
-        name="lovable-clone",
-        cpu=1,
-        memory=1024,
-        image=image,
-        keep_warm_seconds=300,
-    ).create()
+# Additional utility functions for compatibility
+def create_file_from_plan(plan: Dict[str, Any], sandbox_id: str) -> Dict[str, Any]:
+    """
+    Create files in the sandbox based on the AI plan response.
+    """
+    try:
+        code_map = {}
+        
+        # Process each file in the plan
+        if 'files' in plan:
+            for file_info in plan['files']:
+                file_path = file_info.get('path', '')
+                content = file_info.get('content', '')
+                
+                if not file_path or not content:
+                    logger.warning(f"Skipping file with missing path or content: {file_info}")
+                    continue
+                
+                # Add to code map for batch editing
+                code_map[file_path] = content
+        
+        # Edit the files in the sandbox
+        if code_map:
+            result = edit_code(sandbox_id, code_map)
+            
+            return {
+                "status": "success",
+                "message": f"Created {len(code_map)} files in sandbox",
+                "files_created": len(code_map),
+                "sandbox_id": sandbox_id
+            }
+        else:
+            return {
+                "status": "warning",
+                "message": "No files to create",
+                "files_created": 0,
+                "sandbox_id": sandbox_id
+            }
+            
+    except Exception as e:
+        logger.error(f"Error creating files from plan in sandbox {sandbox_id}: {e}")
+        return {
+            "status": "error",
+            "message": f"Failed to create files: {str(e)}",
+            "sandbox_id": sandbox_id
+        }
 
-    url = sandbox.expose_port(3000)
-    print(f"React app created and started successfully! Access it at: {url}")
-    sandbox.process.exec(
-        "sh",
-        "-c",
-        "cd /app && __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.beam.cloud npm run dev -- --host :: --port 3000",
-    )
+def get_sandbox_url(sandbox_id: str) -> str:
+    """
+    Get the URL for accessing the sandbox application.
+    """
+    try:
+        return sandbox_manager.container_urls.get(sandbox_id, "")
+    except Exception as e:
+        logger.error(f"Error getting sandbox URL for {sandbox_id}: {e}")
+        return ""
 
-    print("Created app environment...")
-    return {
-        "url": url,
-        "sandbox_id": sandbox.sandbox_id(),
-    }
+# Alias for compatibility
+def get_container_url(sandbox_id: str) -> str:
+    """
+    Alias for get_sandbox_url for backward compatibility.
+    """
+    return get_sandbox_url(sandbox_id)
 
-
-def load_code(sandbox_id: str) -> tuple[dict, str]:
-    print(f"Loading code for sandbox {sandbox_id}")
-
-    sandbox = Sandbox().connect(sandbox_id)
-    sandbox.update_ttl(300)
-
-    file_map = {}
-
-    def _process_directory(dir_path: str):
-        for file in sandbox.fs.list_files(dir_path):
-            full_path = Path(dir_path) / file.name
-
-            if file.is_dir:
-                # Recursively process subdirectories
-                _process_directory(str(full_path))
-            else:
-                # Download file
-                with tempfile.NamedTemporaryFile() as temp_file:
-                    sandbox.fs.download_file(str(full_path), temp_file.name)
-                    temp_file.seek(0)
-                    file_content = temp_file.read()
-                    file_map[str(full_path)] = file_content
-
-    _process_directory(DEFAULT_CODE_PATH)
-
-    package_json = "{}"
-    with tempfile.NamedTemporaryFile() as temp_file:
-        sandbox.fs.download_file(f"{DEFAULT_PROJECT_ROOT}/package.json", temp_file.name)
-        temp_file.seek(0)
-        package_json = temp_file.read().decode("utf-8")
-
-    return file_map, package_json
-
-
-def edit_code(sandbox_id: str, code_map: dict) -> dict:
-    print(f"Editing code for sandbox {sandbox_id}")
-
-    sandbox = Sandbox().connect(sandbox_id)
-    sandbox.update_ttl(300)
-
-    for sandbox_path, content in code_map.items():
-        with tempfile.NamedTemporaryFile() as temp_file:
-            temp_file.write(content.encode("utf-8"))
-            temp_file.seek(0)
-
-            # Get parent directory and check if it exists
-            parent_dir = str(Path(sandbox_path).parent)
-            try:
-                sandbox.fs.stat_file(parent_dir)
-            except BaseException:
-                # Parent directory doesn't exist, create it
-                print(f"Creating parent directory: {parent_dir}")
-                sandbox.process.exec("mkdir", "-p", parent_dir).wait()
-
-            sandbox.fs.upload_file(temp_file.name, sandbox_path)
-
-    return {"sandbox_id": sandbox.sandbox_id()}
+def list_active_sandboxes() -> List[str]:
+    """
+    List all active sandbox IDs.
+    """
+    try:
+        return list(sandbox_manager.containers.keys())
+    except Exception as e:
+        logger.error(f"Error listing active sandboxes: {e}")
+        return []
