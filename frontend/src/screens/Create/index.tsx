@@ -561,7 +561,9 @@ const Create = () => {
     <PageContainer>
       <Sidebar style={{ width: `${sidebarWidth}px` }}>
         <BeamHeader>
-          <div>Beam</div>
+          <div>
+            <img src="assets/logo.png" />
+          </div>
         </BeamHeader>
 
         <ChatHistory ref={chatHistoryRef}>

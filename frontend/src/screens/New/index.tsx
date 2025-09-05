@@ -32,17 +32,18 @@ const NewScreen: React.FC = () => {
       <CenterColumn className="flex flex-col gap-16 flex-1">
         <LogoTitleGroup className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold">What do you want build?</h1>
-          <p className="text-lg font-normal">
-            Build a website with Beam Sandboxes.
+          <p className="text-xl font-normal opacity-90">
+            Build your next web app with AI.
           </p>
         </LogoTitleGroup>
         <PromptCard>
           <TextareaWrapper>
             <PaperclipIcon />
             <Textarea
-              rows={3}
+              rows={7}
               placeholder="What do you want to build?"
               value={input}
+              className="!bg-black"
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                 setInput(e.target.value)
               }
@@ -71,6 +72,7 @@ const Outer = styled.div`
   display: flex;
   flex-direction: row;
   align-items: center;
+  background: url('src/assets/bg.jpg');
 `;
 
 const CenterColumn = styled.div`
@@ -94,7 +96,6 @@ const PromptCard = styled.div`
   height: 150px;
   width: 100%;
   max-width: 600px;
-  margin-bottom: 28px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -107,7 +108,6 @@ const TextareaWrapper = styled.div`
   display: flex;
   align-items: stretch;
 `;
-
 const PaperclipIcon = styled.div`
   position: absolute;
   left: 14px;
