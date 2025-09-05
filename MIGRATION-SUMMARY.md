@@ -40,7 +40,7 @@ sandbox = Sandbox().create()
 
 # After (Docker)
 import docker
-container = docker_client.containers.run("lovable-sandbox:latest")
+container = docker_client.containers.run("adp-sandbox:latest")
 ```
 
 #### WebSocket Communication

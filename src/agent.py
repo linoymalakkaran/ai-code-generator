@@ -4,8 +4,6 @@ import uuid
 from dataclasses import dataclass
 from enum import Enum
 
-from beam import Image, PythonVersion, realtime
-
 from baml_client.sync_client import BamlSyncClient, b
 from baml_client.types import Message as ConvoMessage
 
@@ -167,20 +165,12 @@ async def _load_agent():
     return agent
 
 
-@realtime(
-    cpu=1.0,
-    memory=1024,
-    on_start=_load_agent,
-    image=Image(
-        python_packages="requirements.txt", python_version=PythonVersion.Python312
-    ),
-    secrets=["GOOGLE_API_KEY"],
-    concurrent_requests=1000,
-    keep_warm_seconds=300,
-)
-async def handler(event, context):
-    agent: Agent = context.on_start_value
-    msg = json.loads(event)
+# This was originally a Beam handler function
+# Now converted to a standard async function for local Docker usage
+async def process_message(msg_json: str):
+    """Process incoming messages without Beam infrastructure"""
+    agent = await _load_agent()
+    msg = json.loads(msg_json)
 
     match msg.get("type"):
         case MessageType.USER.value:

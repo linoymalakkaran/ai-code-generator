@@ -1,6 +1,5 @@
 import os
 
-from beam import Image, PythonVersion, asgi
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -30,15 +29,5 @@ async def serve_react_app(full_path: str, request: Request):
     return FileResponse(index_path)
 
 
-image = Image(
-    python_version=PythonVersion.Python311,
-)
-
-
-@asgi(
-    image=image,
-    authorized=False,
-    concurrent_requests=1000,
-)
 def handler():
     return app

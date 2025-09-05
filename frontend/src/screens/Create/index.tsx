@@ -11,7 +11,7 @@ import {
 import { MessageType, Sender } from "../../types/messages";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { BEAM_CONFIG } from "../../config/beam";
+import { APP_CONFIG } from "../../config/app";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Message } from "../../types/messages";
@@ -382,12 +382,12 @@ const Create = () => {
   };
 
   const { isConnected, error, connect, send } = useMessageBus({
-    wsUrl: BEAM_CONFIG.WS_URL,
-    token: BEAM_CONFIG.TOKEN,
+    wsUrl: APP_CONFIG.WS_URL,
+    token: APP_CONFIG.TOKEN,
     sessionId: sessionId,
     handlers: messageHandlers,
     onConnect: () => {
-      console.log("Connected to Beam Cloud");
+      console.log("Connected to Server");
     },
     onDisconnect: () => {
       hasConnectedRef.current = false;
@@ -560,7 +560,7 @@ const Create = () => {
   return (
     <PageContainer>
       <Sidebar style={{ width: `${sidebarWidth}px` }}>
-        <BeamHeader className="pb-4 px-0 border-b border-border">
+        <AppHeader className="pb-4 px-0 border-b border-border">
           <div className="flex flex-row items-center gap-2">
             <img src="src/assets/logo-without-text.png" width='40' />
             <div>
@@ -568,7 +568,7 @@ const Create = () => {
               <p className="text-xs opacity-70">Previewing last saved version</p>
             </div>
           </div>
-        </BeamHeader>
+        </AppHeader>
 
         <ChatHistory ref={chatHistoryRef}>
           {messages
@@ -611,7 +611,7 @@ const Create = () => {
 
         <ChatInputContainer>
           <Input
-            placeholder="Ask Beam..."
+            placeholder="Ask AI..."
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
@@ -914,7 +914,7 @@ const ChecklistItem = styled.div`
   gap: 12px;
 `;
 
-const BeamHeader = styled.div`
+const AppHeader = styled.div`
   display: flex;
   flex-direction: row;
   align-items: center;

@@ -3,7 +3,7 @@ const getWebSocketUrl = () => {
   return serverUrl.replace('http', 'ws') + '/ws';
 };
 
-export const BEAM_CONFIG = {
+export const APP_CONFIG = {
   WS_URL: getWebSocketUrl(),
   TOKEN: 'docker-local', // Not needed for local Docker setup
 } as const;

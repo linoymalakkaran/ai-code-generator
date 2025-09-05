@@ -34,12 +34,12 @@ class DockerSandboxManager:
         
         # Generate unique container name
         sandbox_id = str(uuid.uuid4())
-        container_name = f"lovable-sandbox-{sandbox_id}"
+        container_name = f"adp-sandbox-{sandbox_id}"
         
         try:
             # Build the sandbox image if it doesn't exist
             try:
-                docker_client.images.get("lovable-sandbox:latest")
+                docker_client.images.get("adp-sandbox:latest")
                 print("Using existing sandbox image...")
             except docker.errors.ImageNotFound:
                 print("Building sandbox image from Dockerfile...")
@@ -71,7 +71,7 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
                 dockerfile_obj = io.BytesIO(dockerfile_content.encode('utf-8'))
                 docker_client.images.build(
                     fileobj=dockerfile_obj,
-                    tag="lovable-sandbox:latest",
+                    tag="adp-sandbox:latest",
                     rm=True
                 )
                 print("✅ Sandbox image built successfully")
@@ -84,7 +84,7 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
             
             # Create and start container
             container = docker_client.containers.run(
-                "lovable-sandbox:latest",
+                "adp-sandbox:latest",
                 name=container_name,
                 ports={'3000/tcp': port},
                 detach=True,
