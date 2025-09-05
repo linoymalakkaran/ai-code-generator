@@ -1,7 +1,7 @@
 class CodeChanges {
   plan string @stream.with_state 
   files File[]
-  package_json string
+  package_json string?
 }
 
 class File {
@@ -15,10 +15,26 @@ class Message {
     content string
 }
 
+client<llm> AnthropicClient {
+  provider anthropic
+  options {
+    model "claude-3-5-sonnet-20241022"
+    api_key env.ANTHROPIC_API_KEY
+  }
+}
+
+client<llm> OpenAIClient {
+  provider openai
+  options {
+    model "gpt-4o"
+    api_key env.OPENAI_API_KEY
+  }
+}
+
 client<llm> GoogleClient {
   provider google-ai
   options {
-    model "gemini-2.5-pro"
+    model "gemini-2.5-flash"
     api_key env.GOOGLE_API_KEY
   }
 }
@@ -49,7 +65,7 @@ function EditCode(history: Message[], feedback: string, code_files: File[], pack
      - Make sure you use absolute file paths for the code files.
      - Make sure the contents will render correctly inside of an iframe
     </important_guidelines>
-  
+
     # Coding guidelines
 
     - Ensure you make the paths to scripts etc relative, and don't include things that haven't created yet.
@@ -93,7 +109,19 @@ function EditCode(history: Message[], feedback: string, code_files: File[], pack
     {{ package_json }}
     </package.json>
 
-    {{ ctx.output_format }}
+    You MUST respond in the following JSON format:
+    {
+      "plan": "A description of what you plan to do",
+      "files": [
+        {
+          "path": "absolute file path",
+          "content": "complete file content"
+        }
+      ],
+      "package_json": "{{ package_json }}"
+    }
+
+    Important: Return ONLY the JSON response. Do not include any other text, explanations, or markdown formatting.
     "#
 
 }

@@ -34,17 +34,64 @@ def load_code(sandbox_id: str) -> Tuple[Dict[str, str], str]:
 
 def edit_code(sandbox_id: str, code_map: Dict[str, str]) -> Dict[str, Any]:
     """
-    Edit code in the Docker sandbox container.
+    Edit code in the Docker sandbox container with comprehensive error handling.
     """
+    print(f"🔧 tools.edit_code called for sandbox {sandbox_id} with {len(code_map)} files")
+    
+    if not sandbox_id:
+        error_msg = "Sandbox ID is required"
+        logger.error(error_msg)
+        return {"status": "error", "message": error_msg}
+    
+    if not code_map:
+        error_msg = "No code files provided"
+        logger.error(error_msg)
+        return {"status": "error", "message": error_msg}
+    
+    # Log files being written
+    for path, content in code_map.items():
+        logger.info(f"Writing file: {path} ({len(content)} characters)")
+        print(f"📄 {path}: {len(content)} chars")
+    
     try:
         result = sandbox_manager.edit_code(sandbox_id, code_map)
-        logger.info(f"Successfully edited {len(code_map)} files in sandbox {sandbox_id}")
-        return result
+        
+        # Check if all files were written successfully
+        if result.get("success_count", 0) == len(code_map):
+            logger.info(f"Successfully edited all {len(code_map)} files in sandbox {sandbox_id}")
+            return {
+                "status": "success",
+                "sandbox_id": sandbox_id,
+                "files_written": result.get("success_count", 0),
+                "details": result
+            }
+        elif result.get("success_count", 0) > 0:
+            logger.warning(f"Partially successful: {result.get('success_count', 0)}/{len(code_map)} files written")
+            return {
+                "status": "partial_success",
+                "sandbox_id": sandbox_id,
+                "files_written": result.get("success_count", 0),
+                "files_failed": result.get("failure_count", 0),
+                "details": result
+            }
+        else:
+            logger.error(f"Failed to write any files to sandbox {sandbox_id}")
+            return {
+                "status": "error",
+                "message": "Failed to write any files to sandbox",
+                "details": result
+            }
+            
     except Exception as e:
-        logger.error(f"Error editing code in sandbox {sandbox_id}: {e}")
+        error_msg = f"Error editing code in sandbox {sandbox_id}: {str(e)}"
+        logger.error(error_msg)
+        print(f"❌ {error_msg}")
+        import traceback
+        traceback.print_exc()
         return {
             "status": "error",
-            "message": f"Failed to edit code: {str(e)}"
+            "message": error_msg,
+            "exception": str(e)
         }
 
 def cleanup_sandbox(sandbox_id: str):

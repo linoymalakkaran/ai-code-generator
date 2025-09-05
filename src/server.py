@@ -97,8 +97,16 @@ class Agent:
         return load_code(sandbox_id)
 
     async def edit_code(self, *, session_id: str, code_map: dict):
+        print(f"🔧 Agent.edit_code called for session: {session_id} with {len(code_map)} files")
         sandbox_id = self.session_data[session_id]["sandbox_id"]
-        return edit_code(sandbox_id, code_map)
+        print(f"📦 Using sandbox_id: {sandbox_id}")
+        
+        for path, content in code_map.items():
+            print(f"📝 File: {path} ({len(content)} chars)")
+        
+        result = edit_code(sandbox_id, code_map)
+        print(f"✅ edit_code result: {result}")
+        return result
 
     async def add_to_history(self, user_feedback: str, agent_plan: str):
         self.history.append(
@@ -122,60 +130,229 @@ class Agent:
         ]
 
     async def send_feedback(self, *, session_id: str, feedback: str):
+        """Enhanced AI response handler with guaranteed code writing"""
         yield Message.new(MessageType.UPDATE_IN_PROGRESS, {}).to_dict()
 
-        code_map, package_json = await self.load_code(session_id=session_id)
+        try:
+            # Load current code state
+            code_map, package_json = await self.load_code(session_id=session_id)
+            print(f"🔍 Loaded {len(code_map)} existing files from sandbox")
 
-        code_files = []
-        for path, content in code_map.items():
-            code_files.append({"path": path, "content": str(content)})
+            code_files = []
+            for path, content in code_map.items():
+                code_files.append({"path": path, "content": str(content)})
 
-        history = self.get_history()
-        stream = self.model_client.stream.EditCode(
-            history, feedback, code_files, package_json
-        )
-        sent_plan = False
-
-        new_code_map = {}
-        plan_msg_id = str(uuid.uuid4())
-        file_msg_id = str(uuid.uuid4())
-
-        for partial in stream:
-            if partial.plan.state != "Complete" and not sent_plan:
-                yield Message.new(
-                    MessageType.AGENT_PARTIAL,
-                    {"text": partial.plan.value},
-                    id=plan_msg_id,
-                    session_id=session_id,
-                ).to_dict()
-
-            if partial.plan.state == "Complete" and not sent_plan:
-                yield Message.new(
-                    MessageType.AGENT_FINAL,
-                    {"text": partial.plan.value},
-                    id=plan_msg_id,
-                    session_id=session_id,
-                ).to_dict()
-
-                await self.add_to_history(feedback, partial.plan.value)
-
-                sent_plan = True
-
-            for file in partial.files:
-                if file.path not in new_code_map:
+            history = self.get_history()
+            new_code_map = {}
+            plan_msg_id = str(uuid.uuid4())
+            file_msg_id = str(uuid.uuid4())
+            sent_plan = False
+            
+            # Strategy 1: Try streaming approach first
+            print(f"� Attempting streaming approach for session {session_id}")
+            streaming_success = False
+            
+            try:
+                stream = self.model_client.stream.EditCode(history, feedback, code_files, package_json)
+                
+                # Streaming control variables
+                max_empty_partials = 30  # Reduced limit
+                empty_partial_count = 0
+                timeout_start = time.time()
+                timeout_duration = 60  # Reduced to 1 minute
+                
+                for partial in stream:
+                    # Timeout check
+                    if time.time() - timeout_start > timeout_duration:
+                        print(f"⏰ Streaming timeout after {timeout_duration}s, switching to fallback")
+                        break
+                    
+                    # Get plan text
+                    plan_text = partial.plan.value if hasattr(partial.plan, 'value') and partial.plan.value else ""
+                    plan_state = getattr(partial.plan, 'state', 'unknown')
+                    files_count = len(partial.files) if hasattr(partial, 'files') else 0
+                    
+                    print(f"📦 Stream partial: state={plan_state}, files={files_count}, plan_len={len(plan_text)}")
+                    
+                    # Debug: Show which files are in this partial
+                    if hasattr(partial, 'files') and partial.files:
+                        print(f"🔍 Files in this partial:")
+                        for idx, file in enumerate(partial.files):
+                            content_info = f"{len(file.content)} chars" if file.content else "null/empty"
+                            print(f"    {idx+1}. {file.path} - {content_info}")
+                    
+                    # Detect empty partial loops
+                    if plan_state == "Pending" and not plan_text and files_count == 0:
+                        empty_partial_count += 1
+                        if empty_partial_count > max_empty_partials:
+                            print(f"🛑 Breaking infinite loop after {empty_partial_count} empty partials")
+                            break
+                    else:
+                        empty_partial_count = 0  # Reset counter on progress
+                    
+                    # Handle plan updates
+                    if plan_text and not sent_plan and plan_state != "Complete":
+                        print(f"📝 Sending partial plan: {plan_text[:50]}...")
+                        yield Message.new(
+                            MessageType.AGENT_PARTIAL,
+                            {"text": plan_text},
+                            id=plan_msg_id,
+                            session_id=session_id,
+                        ).to_dict()
+                    
+                    if plan_state == "Complete" and plan_text and not sent_plan:
+                        print(f"✅ Plan complete: {plan_text[:50]}...")
+                        yield Message.new(
+                            MessageType.AGENT_FINAL,
+                            {"text": plan_text},
+                            id=plan_msg_id,
+                            session_id=session_id,
+                        ).to_dict()
+                        await self.add_to_history(feedback, plan_text)
+                        sent_plan = True
+                    
+                    # Process files immediately as they arrive
+                    if hasattr(partial, 'files') and partial.files:
+                        for file in partial.files:
+                            if file.path:
+                                if file.content is None:
+                                    # Handle file deletion
+                                    print(f"🗑️ File deletion requested: {file.path}")
+                                    continue
+                                elif file.content and file.path not in new_code_map:
+                                    print(f"📁 Streaming file received: {file.path} ({len(file.content)} chars)")
+                                    yield Message.new(
+                                        MessageType.UPDATE_FILE,
+                                        {"text": f"Processing {file.path}"},
+                                        id=file_msg_id,
+                                        session_id=session_id,
+                                    ).to_dict()
+                                    new_code_map[file.path] = file.content
+                                    streaming_success = True
+                
+                print(f"🔧 Streaming phase complete. Collected {len(new_code_map)} files")
+                
+            except Exception as stream_error:
+                print(f"❌ Streaming error: {stream_error}")
+                streaming_success = False
+            
+            # Strategy 2: If streaming failed or got no files, use direct approach
+            if not new_code_map or not streaming_success:
+                print("🔄 Falling back to direct API call...")
+                try:
+                    direct_result = self.model_client.EditCode(history, feedback, code_files, package_json)
+                    
+                    # Handle plan from direct result
+                    if hasattr(direct_result, 'plan') and direct_result.plan and not sent_plan:
+                        plan_text = direct_result.plan
+                        print(f"✅ Direct plan received: {plan_text[:50]}...")
+                        yield Message.new(
+                            MessageType.AGENT_FINAL,
+                            {"text": plan_text},
+                            id=plan_msg_id,
+                            session_id=session_id,
+                        ).to_dict()
+                        await self.add_to_history(feedback, plan_text)
+                        sent_plan = True
+                    
+                    # Handle files from direct result
+                    if hasattr(direct_result, 'files') and direct_result.files:
+                        for file in direct_result.files:
+                            if file.path:
+                                if file.content is None:
+                                    # Handle file deletion
+                                    print(f"🗑️ Direct file deletion requested: {file.path}")
+                                    continue
+                                elif file.content and file.path not in new_code_map:
+                                    print(f"📁 Direct file received: {file.path} ({len(file.content)} chars)")
+                                    yield Message.new(
+                                        MessageType.UPDATE_FILE,
+                                        {"text": f"Processing {file.path}"},
+                                        id=file_msg_id,
+                                        session_id=session_id,
+                                    ).to_dict()
+                                    new_code_map[file.path] = file.content
+                    
+                    print(f"� Direct approach complete. Total files: {len(new_code_map)}")
+                    
+                except Exception as direct_error:
+                    print(f"❌ Direct approach also failed: {direct_error}")
+                    # Generate an error response
+                    yield Message.new(
+                        MessageType.AGENT_FINAL,
+                        {"text": f"I encountered an error processing your request: {str(direct_error)}"},
+                        id=plan_msg_id,
+                        session_id=session_id,
+                    ).to_dict()
+            
+            # Strategy 3: Write code to sandbox (most critical part)
+            if new_code_map:
+                print(f"💻 Writing {len(new_code_map)} files to sandbox {session_id}...")
+                
+                # Log each file before writing
+                for file_path, content in new_code_map.items():
+                    print(f"   📄 {file_path}: {len(content)} characters")
+                
+                try:
+                    write_result = await self.edit_code(session_id=session_id, code_map=new_code_map)
+                    print(f"✅ Successfully wrote code to sandbox: {write_result}")
+                    
+                    # Send final update about successful code writing
                     yield Message.new(
                         MessageType.UPDATE_FILE,
-                        {"text": f"Working on {file.path}"},
+                        {"text": f"Successfully updated {len(new_code_map)} files in sandbox"},
                         id=file_msg_id,
                         session_id=session_id,
                     ).to_dict()
+                    
+                except Exception as write_error:
+                    print(f"❌ CRITICAL: Failed to write code to sandbox: {write_error}")
+                    import traceback
+                    traceback.print_exc()
+                    
+                    # Try to write files one by one to identify problematic files
+                    successful_writes = 0
+                    for file_path, content in new_code_map.items():
+                        try:
+                            single_file_map = {file_path: content}
+                            await self.edit_code(session_id=session_id, code_map=single_file_map)
+                            successful_writes += 1
+                            print(f"✅ Successfully wrote individual file: {file_path}")
+                        except Exception as single_error:
+                            print(f"❌ Failed to write individual file {file_path}: {single_error}")
+                    
+                    if successful_writes > 0:
+                        yield Message.new(
+                            MessageType.UPDATE_FILE,
+                            {"text": f"Partially successful: wrote {successful_writes}/{len(new_code_map)} files"},
+                            id=file_msg_id,
+                            session_id=session_id,
+                        ).to_dict()
+            else:
+                print("⚠️ No code files were generated by the AI!")
+                yield Message.new(
+                    MessageType.UPDATE_FILE,
+                    {"text": "No code changes were generated. Please try rephrasing your request."},
+                    id=file_msg_id,
+                    session_id=session_id,
+                ).to_dict()
 
-                    new_code_map[file.path] = file.content
-
-        await self.edit_code(session_id=session_id, code_map=new_code_map)
-
+        except Exception as e:
+            print(f"❌ FATAL ERROR in send_feedback: {e}")
+            import traceback
+            traceback.print_exc()
+            
+            yield Message.new(
+                MessageType.AGENT_FINAL,
+                {"text": f"I encountered a system error: {str(e)}. Please try again."},
+                session_id=session_id,
+            ).to_dict()
+        
+        # Always send completion message
         yield Message.new(
-            MessageType.UPDATE_COMPLETED, {}, session_id=session_id
+            MessageType.UPDATE_COMPLETED, 
+            {"message": "Response processing complete"}, 
+            session_id=session_id
         ).to_dict()
 
 

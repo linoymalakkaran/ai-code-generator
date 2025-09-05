@@ -44,7 +44,7 @@ def all_succeeded(checks: Dict[CheckName, Check]) -> bool:
 class CodeChanges(BaseModel):
     plan: str
     files: List["File"]
-    package_json: str
+    package_json: Optional[str] = None
 
 class File(BaseModel):
     path: str

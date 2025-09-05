@@ -171,43 +171,129 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
         return file_map, package_json
     
     def edit_code(self, sandbox_id: str, code_map: Dict[str, str]) -> dict:
-        """Edit code in the sandbox container"""
-        print(f"Editing code for sandbox {sandbox_id}")
+        """Edit code in the sandbox container with enhanced debugging"""
+        print(f"🔧 DockerSandboxManager.edit_code called for sandbox {sandbox_id}")
+        print(f"📁 Files to write: {len(code_map)}")
         
         container = self.containers.get(sandbox_id)
         if not container:
-            raise ValueError(f"Sandbox {sandbox_id} not found")
+            error_msg = f"Sandbox {sandbox_id} not found in active containers"
+            print(f"❌ {error_msg}")
+            print(f"📋 Available sandboxes: {list(self.containers.keys())}")
+            raise ValueError(error_msg)
+        
+        # Check container status
+        try:
+            container.reload()
+            if container.status != 'running':
+                error_msg = f"Container {sandbox_id} is not running (status: {container.status})"
+                print(f"❌ {error_msg}")
+                raise ValueError(error_msg)
+        except Exception as e:
+            error_msg = f"Failed to check container status: {e}"
+            print(f"❌ {error_msg}")
+            raise ValueError(error_msg)
+        
+        successful_files = []
+        failed_files = []
         
         for sandbox_path, content in code_map.items():
             try:
+                print(f"📝 Processing file: {sandbox_path} ({len(content)} chars)")
+                
+                # Validate path
+                if not sandbox_path or not sandbox_path.strip():
+                    print(f"⚠️ Skipping empty path")
+                    failed_files.append({"path": sandbox_path, "error": "Empty path"})
+                    continue
+                
+                # Validate content
+                if content is None:
+                    print(f"⚠️ Skipping null content for {sandbox_path}")
+                    failed_files.append({"path": sandbox_path, "error": "Null content"})
+                    continue
+                
                 # Create a tar archive with the file content
                 tar_stream = io.BytesIO()
                 tar = tarfile.open(fileobj=tar_stream, mode='w')
                 
                 # Get filename from path
                 filename = Path(sandbox_path).name
+                if not filename:
+                    print(f"⚠️ Could not extract filename from path: {sandbox_path}")
+                    failed_files.append({"path": sandbox_path, "error": "Invalid filename"})
+                    continue
+                
+                # Ensure content is string
+                content_str = str(content) if content is not None else ""
                 
                 # Add file to tar
-                file_data = content.encode('utf-8')
+                file_data = content_str.encode('utf-8')
                 tarinfo = tarfile.TarInfo(name=filename)
                 tarinfo.size = len(file_data)
+                tarinfo.mode = 0o644  # Standard file permissions
                 tar.addfile(tarinfo, io.BytesIO(file_data))
                 tar.close()
                 
                 # Get parent directory
                 parent_dir = str(Path(sandbox_path).parent)
+                if parent_dir == '.':
+                    parent_dir = '/app/src'  # Default to src directory
+                
+                print(f"📂 Target directory: {parent_dir}")
+                print(f"📄 Target filename: {filename}")
                 
                 # Ensure parent directory exists
-                container.exec_run(f"mkdir -p {parent_dir}")
+                mkdir_result = container.exec_run(f"mkdir -p {parent_dir}")
+                if mkdir_result.exit_code != 0:
+                    error_msg = f"Failed to create directory {parent_dir}: {mkdir_result.output.decode()}"
+                    print(f"❌ {error_msg}")
+                    failed_files.append({"path": sandbox_path, "error": error_msg})
+                    continue
                 
                 # Upload file
                 tar_stream.seek(0)
-                container.put_archive(parent_dir, tar_stream.getvalue())
+                success = container.put_archive(parent_dir, tar_stream.getvalue())
+                
+                if success:
+                    print(f"✅ Successfully wrote file: {sandbox_path}")
+                    successful_files.append(sandbox_path)
+                    
+                    # Verify file was written
+                    verify_result = container.exec_run(f"ls -la {sandbox_path}")
+                    if verify_result.exit_code == 0:
+                        print(f"✅ File verified: {verify_result.output.decode().strip()}")
+                    else:
+                        print(f"⚠️ File verification failed: {verify_result.output.decode()}")
+                else:
+                    error_msg = f"put_archive returned False for {sandbox_path}"
+                    print(f"❌ {error_msg}")
+                    failed_files.append({"path": sandbox_path, "error": error_msg})
                 
             except Exception as e:
-                print(f"Error editing file {sandbox_path}: {e}")
+                error_msg = f"Error writing file {sandbox_path}: {str(e)}"
+                print(f"❌ {error_msg}")
+                import traceback
+                traceback.print_exc()
+                failed_files.append({"path": sandbox_path, "error": error_msg})
         
-        return {"sandbox_id": sandbox_id}
+        result = {
+            "sandbox_id": sandbox_id,
+            "successful_files": successful_files,
+            "failed_files": failed_files,
+            "total_files": len(code_map),
+            "success_count": len(successful_files),
+            "failure_count": len(failed_files)
+        }
+        
+        print(f"📊 Edit summary: {len(successful_files)} success, {len(failed_files)} failed out of {len(code_map)} total")
+        
+        if failed_files:
+            print("❌ Failed files:")
+            for failed in failed_files:
+                print(f"   - {failed['path']}: {failed['error']}")
+        
+        return result
     
     def cleanup_sandbox(self, sandbox_id: str):
         """Clean up sandbox container"""
