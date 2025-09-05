@@ -27,6 +27,85 @@ class DockerSandboxManager:
         # Initialize Docker client
         if docker_client is None:
             raise RuntimeError("Docker client could not be initialized. Please check Docker installation.")
+    
+    def get_container_by_id(self, container_id: str) -> Optional[docker.models.containers.Container]:
+        """Get container by ID if it exists and is running"""
+        try:
+            container = docker_client.containers.get(container_id)
+            return container
+        except docker.errors.NotFound:
+            print(f"Container {container_id} not found")
+            return None
+        except Exception as e:
+            print(f"Error getting container {container_id}: {e}")
+            return None
+    
+    def is_container_running(self, container_id: str) -> bool:
+        """Check if a container is currently running"""
+        container = self.get_container_by_id(container_id)
+        if container:
+            container.reload()  # Refresh container state
+            return container.status == 'running'
+        return False
+    
+    def start_existing_container(self, container_id: str) -> Tuple[bool, str]:
+        """Start an existing container and return success status and URL"""
+        try:
+            container = self.get_container_by_id(container_id)
+            if not container:
+                return False, "Container not found"
+            
+            # Check if already running
+            container.reload()
+            if container.status == 'running':
+                # Get the existing port mapping
+                ports = container.attrs['NetworkSettings']['Ports']
+                if '3000/tcp' in ports and ports['3000/tcp']:
+                    host_port = ports['3000/tcp'][0]['HostPort']
+                    url = f"http://localhost:{host_port}"
+                    print(f"✅ Container {container_id} already running at {url}")
+                    return True, url
+                else:
+                    print(f"⚠️ Container {container_id} running but no port mapping found")
+                    return False, "No port mapping found"
+            
+            # Start the container if stopped
+            print(f"🚀 Starting existing container {container_id}...")
+            container.start()
+            
+            # Wait for container to be fully running
+            container.reload()
+            if container.status == 'running':
+                # Get port mapping
+                ports = container.attrs['NetworkSettings']['Ports']
+                if '3000/tcp' in ports and ports['3000/tcp']:
+                    host_port = ports['3000/tcp'][0]['HostPort']
+                    url = f"http://localhost:{host_port}"
+                    print(f"✅ Container {container_id} started successfully at {url}")
+                    return True, url
+                else:
+                    print(f"⚠️ Container {container_id} started but no port mapping found")
+                    return False, "No port mapping found"
+            
+            return False, "Failed to start container"
+            
+        except Exception as e:
+            error_msg = f"Error starting container {container_id}: {e}"
+            print(f"❌ {error_msg}")
+            return False, error_msg
+    
+    def stop_container(self, container_id: str) -> bool:
+        """Stop a running container"""
+        try:
+            container = self.get_container_by_id(container_id)
+            if container and container.status == 'running':
+                container.stop()
+                print(f"🛑 Stopped container {container_id}")
+                return True
+            return False
+        except Exception as e:
+            print(f"❌ Error stopping container {container_id}: {e}")
+            return False
         
     def create_app_environment(self) -> dict:
         """Create a new React app environment in a Docker container"""

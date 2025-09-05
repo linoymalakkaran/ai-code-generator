@@ -117,6 +117,24 @@ const Create = () => {
       if (message.data.exists === true) {
         setSandboxExists(true);
         console.log("Sandbox already exists, skipping initial prompt");
+        
+        // Load existing chat history if available
+        if (message.data.chat_history && Array.isArray(message.data.chat_history)) {
+          console.log(`Loading ${message.data.chat_history.length} messages from session history`);
+          
+          const historyMessages: Message[] = message.data.chat_history.map((historyMsg: any) => ({
+            id: historyMsg.id || Math.random().toString(36).substr(2, 9),
+            type: MessageType.AGENT_FINAL, // Default to final message type
+            timestamp: new Date(historyMsg.timestamp).getTime() || Date.now(),
+            data: {
+              text: historyMsg.content,
+              sender: historyMsg.role === "user" ? Sender.USER : Sender.ASSISTANT,
+            },
+            session_id: sessionId,
+          }));
+          
+          setMessages(prev => [...historyMessages, ...prev]);
+        }
       }
 
       setMessages((prev) => {

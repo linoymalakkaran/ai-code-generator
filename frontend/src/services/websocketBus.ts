@@ -93,6 +93,9 @@ export class WebSocketBus {
             const rawMessage = JSON.parse(event.data);
             console.log("📨 Received:", rawMessage);
 
+            // Handle sync messages from other tabs first
+            this.handleSyncMessages(rawMessage);
+
             const message = this.convertRawMessage(rawMessage);
             if (message) {
               this.config.messageBus.emit(message);
@@ -135,6 +138,62 @@ export class WebSocketBus {
         reject(error);
       }
     });
+  }
+
+  private handleSyncMessages(rawMessage: any): void {
+    // Handle sync messages from other tabs
+    switch (rawMessage.type) {
+      case 'user_message_sync':
+        // Another tab sent a user message
+        console.log('👤 Syncing user message from another tab:', rawMessage.data.text);
+        this.config.messageBus.emit(createMessage(MessageType.USER, rawMessage.data));
+        break;
+        
+      case 'files_saving_sync':
+        // Another tab is saving files
+        console.log('💾 Syncing file save from another tab:', rawMessage.data);
+        // Show a notification that another tab is saving files
+        this.config.messageBus.emit(createMessage(MessageType.AGENT_PARTIAL, {
+          text: `Another tab is saving ${rawMessage.data.count} files...`,
+          source: 'system'
+        }));
+        break;
+        
+      case 'files_saved_sync':
+        // Another tab finished saving files
+        console.log('✅ Syncing file save completion from another tab:', rawMessage.data);
+        this.config.messageBus.emit(createMessage(MessageType.AGENT_PARTIAL, {
+          text: `Another tab saved ${rawMessage.data.count} files successfully`,
+          source: 'system'
+        }));
+        break;
+        
+      case 'code_loaded_sync':
+        // Another tab loaded code
+        console.log('📁 Syncing code load from another tab');
+        this.config.messageBus.emit(createMessage(MessageType.LOAD_CODE, rawMessage.data));
+        break;
+        
+      case 'session_busy':
+        // Session busy status changed
+        console.log('⏳ Session busy status:', rawMessage.busy ? 'busy' : 'available');
+        if (rawMessage.busy) {
+          this.config.messageBus.emit(createMessage(MessageType.AGENT_PARTIAL, {
+            text: rawMessage.message || 'Another tab is processing a request...',
+            source: 'system'
+          }));
+        }
+        break;
+        
+      case 'session_connection_update':
+        // Connection count changed
+        console.log('🔗 Session connection update:', rawMessage.connection_count);
+        this.config.messageBus.emit(createMessage(MessageType.AGENT_PARTIAL, {
+          text: `${rawMessage.connection_count} tab(s) connected to this session`,
+          source: 'system'
+        }));
+        break;
+    }
   }
 
   private scheduleReconnect(): void {
