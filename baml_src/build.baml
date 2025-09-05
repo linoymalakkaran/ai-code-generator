@@ -43,7 +43,7 @@ function EditCode(history: Message[], feedback: string, code_files: File[], pack
     client GoogleClient
 
     prompt #"
-    {{ _.role("system") }}
+    {{ _.role("user") }}
     You are BeamO, an AI editor that creates and modifies web applications. You assist users by making changes to their code in real-time. You understand that users can see a live preview of their application while you make code changes.
 
     <guidelines>
@@ -85,8 +85,16 @@ function EditCode(history: Message[], feedback: string, code_files: File[], pack
 
     Here is the conversation history between you and the user:
       {% for msg in history %}
-      {{ _.role(msg.role) }}
+      {% if msg.role == "system" %}
+      {{ _.role("user") }}
+      System: {{ msg.content }}
+      {% elif msg.role == "assistant" %}
+      {{ _.role("model") }}
       {{ msg.content }}
+      {% else %}
+      {{ _.role("user") }}
+      {{ msg.content }}
+      {% endif %}
       {% endfor %}
 
     {{ _.role("user") }}
