@@ -122,14 +122,14 @@ const Create = () => {
             return prev.map((msg, idx) =>
               idx === existingIndex
                 ? {
-                    ...msg,
-                    timestamp: message.timestamp || msg.timestamp,
-                    data: {
-                      ...msg.data,
-                      text: "Workspace loaded! You can now make edits here.",
-                      sender: Sender.ASSISTANT,
-                    },
-                  }
+                  ...msg,
+                  timestamp: message.timestamp || msg.timestamp,
+                  data: {
+                    ...msg.data,
+                    text: "Workspace loaded! You can now make edits here.",
+                    sender: Sender.ASSISTANT,
+                  },
+                }
                 : msg
             );
           }
@@ -181,15 +181,15 @@ const Create = () => {
             return prev.map((msg, idx) =>
               idx === existingIndex
                 ? {
-                    ...msg,
-                    timestamp: message.timestamp || msg.timestamp,
-                    data: {
-                      ...msg.data,
-                      text: text.replace(/\\/g, ""),
-                      sender: Sender.ASSISTANT,
-                      isStreaming: true,
-                    },
-                  }
+                  ...msg,
+                  timestamp: message.timestamp || msg.timestamp,
+                  data: {
+                    ...msg.data,
+                    text: text.replace(/\\/g, ""),
+                    sender: Sender.ASSISTANT,
+                    isStreaming: true,
+                  },
+                }
                 : msg
             );
           }
@@ -225,15 +225,15 @@ const Create = () => {
             return prev.map((msg, idx) =>
               idx === existingIndex
                 ? {
-                    ...msg,
-                    timestamp: message.timestamp || msg.timestamp,
-                    data: {
-                      ...msg.data,
-                      text: text.replace(/\\/g, ""),
-                      isStreaming: false,
-                      sender: Sender.ASSISTANT,
-                    },
-                  }
+                  ...msg,
+                  timestamp: message.timestamp || msg.timestamp,
+                  data: {
+                    ...msg.data,
+                    text: text.replace(/\\/g, ""),
+                    isStreaming: false,
+                    sender: Sender.ASSISTANT,
+                  },
+                }
                 : msg
             );
           }
@@ -267,14 +267,14 @@ const Create = () => {
             return prev.map((msg, idx) =>
               idx === existingIndex
                 ? {
-                    ...msg,
-                    timestamp: message.timestamp || msg.timestamp,
-                    data: {
-                      ...msg.data,
-                      text: "Ok - I'll make those changes!",
-                      sender: Sender.ASSISTANT,
-                    },
-                  }
+                  ...msg,
+                  timestamp: message.timestamp || msg.timestamp,
+                  data: {
+                    ...msg.data,
+                    text: "Ok - I'll make those changes!",
+                    sender: Sender.ASSISTANT,
+                  },
+                }
                 : msg
             );
           }
@@ -307,15 +307,15 @@ const Create = () => {
           return prev.map((msg, idx) =>
             idx === existingIndex
               ? {
-                  ...msg,
-                  timestamp: message.timestamp || msg.timestamp,
-                  data: {
-                    ...msg.data,
-                    text: message.data.text,
-                    sender: Sender.ASSISTANT,
-                    isStreaming: true,
-                  },
-                }
+                ...msg,
+                timestamp: message.timestamp || msg.timestamp,
+                data: {
+                  ...msg.data,
+                  text: message.data.text,
+                  sender: Sender.ASSISTANT,
+                  isStreaming: true,
+                },
+              }
               : msg
           );
         }
@@ -351,14 +351,14 @@ const Create = () => {
             return filtered.map((msg, idx) =>
               idx === existingIndex
                 ? {
-                    ...msg,
-                    timestamp: message.timestamp || msg.timestamp || Date.now(),
-                    data: {
-                      ...msg.data,
-                      text: "Update completed!",
-                      sender: Sender.ASSISTANT,
-                    },
-                  }
+                  ...msg,
+                  timestamp: message.timestamp || msg.timestamp || Date.now(),
+                  data: {
+                    ...msg.data,
+                    text: "Update completed!",
+                    sender: Sender.ASSISTANT,
+                  },
+                }
                 : msg
             );
           }
@@ -560,9 +560,13 @@ const Create = () => {
   return (
     <PageContainer>
       <Sidebar style={{ width: `${sidebarWidth}px` }}>
-        <BeamHeader>
-          <div>
-            <img src="assets/logo.png" />
+        <BeamHeader className="pb-4 px-0 border-b border-border">
+          <div className="flex flex-row items-center gap-2">
+            <img src="src/assets/logo-without-text.png" width='40' />
+            <div>
+              <h5>Building project mode</h5>
+              <p className="text-xs opacity-70">Previewing last saved version</p>
+            </div>
           </div>
         </BeamHeader>
 
@@ -693,7 +697,7 @@ const Create = () => {
                             : DEVICE_SPECS[selectedDevice].width,
                         height:
                           typeof DEVICE_SPECS[selectedDevice].height ===
-                          "number"
+                            "number"
                             ? `${DEVICE_SPECS[selectedDevice].height}px`
                             : DEVICE_SPECS[selectedDevice].height,
                         margin:
