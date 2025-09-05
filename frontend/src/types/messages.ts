@@ -1,6 +1,7 @@
 export enum MessageType {
   INIT = "init",
   LOAD_CODE = "load_code",
+  SAVE_FILES = "save_files",
   ERROR = "error",
   PING = "ping",
   AGENT_FINAL = "agent_final",

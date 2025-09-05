@@ -16,6 +16,7 @@ class MessageType(Enum):
     AGENT_PARTIAL = "agent_partial"
     AGENT_FINAL = "agent_final"
     LOAD_CODE = "load_code"
+    SAVE_FILES = "save_files"
     EDIT_CODE = "edit_code"
     UPDATE_IN_PROGRESS = "update_in_progress"
     UPDATE_FILE = "update_file"
@@ -75,7 +76,11 @@ class Agent:
         return True
 
     async def load_code(self, *, session_id: str):
-        return load_code(session_id)
+        code_map, package_json = load_code(session_id)
+        return {
+            "files": code_map,
+            "package_json": package_json
+        }
 
     async def edit_code(self, *, session_id: str, code_map: dict):
         return edit_code(session_id, code_map)
@@ -205,5 +210,19 @@ async def process_message(msg_json: str):
             )
 
             return Message.new(MessageType.LOAD_CODE, code_map).to_dict()
+        
+        case MessageType.SAVE_FILES.value:
+            session_id = msg["data"]["session_id"]
+            files = msg["data"]["files"]
+            
+            # Save files to Docker container
+            result = edit_code(session_id, files)
+            
+            return Message.new(MessageType.SAVE_FILES, {
+                "status": result.get("status", "success"),
+                "message": result.get("message", "Files saved successfully"),
+                "session_id": session_id
+            }).to_dict()
+            
         case _:
             return {}

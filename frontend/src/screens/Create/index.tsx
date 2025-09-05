@@ -7,6 +7,8 @@ import {
   Play,
   RotateCcw,
   TabletIcon,
+  Code,
+  Eye,
 } from "lucide-react";
 import { MessageType, Sender } from "../../types/messages";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -18,6 +20,7 @@ import type { Message } from "../../types/messages";
 import styled from "styled-components";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useMessageBus } from "../../hooks/useMessageBus";
+import { CodeViewer } from "@/components/CodeViewer";
 
 const DEVICE_SPECS = {
   mobile: { width: 390, height: 844 },
@@ -48,6 +51,8 @@ const Create = () => {
   const [selectedDevice, setSelectedDevice] = useState<
     "mobile" | "tablet" | "desktop"
   >("desktop");
+  const [currentView, setCurrentView] = useState<"preview" | "code">("preview");
+  const [projectFiles, setProjectFiles] = useState<Record<string, string>>({});
 
   // Debug log for session_id
   useEffect(() => {
@@ -379,6 +384,34 @@ const Create = () => {
       });
       refreshIframe();
     },
+
+    [MessageType.LOAD_CODE]: (message: Message) => {
+      // Handle the array format from backend: [files_object, package_json_string]
+      if (Array.isArray(message.data) && message.data.length >= 1) {
+        const files = message.data[0];
+        if (files && typeof files === 'object') {
+          setProjectFiles(files);
+          console.log('Loaded project files:', Object.keys(files).length, 'files');
+        }
+      } else if (message.data.files && typeof message.data.files === 'object') {
+        // Fallback for object format
+        setProjectFiles(message.data.files);
+        console.log('Loaded project files:', Object.keys(message.data.files).length, 'files');
+      }
+    },
+
+    [MessageType.SAVE_FILES]: (message: Message) => {
+      const status = message.data.status;
+      if (status === 'success') {
+        console.log('Files saved successfully to Docker');
+        // Refresh iframe to show changes
+        setTimeout(() => {
+          refreshIframe();
+        }, 1000);
+      } else {
+        console.error('Failed to save files:', message.data.message);
+      }
+    },
   };
 
   const { isConnected, error, connect, send } = useMessageBus({
@@ -408,6 +441,26 @@ const Create = () => {
       console.error("Processed error:", errorString);
     },
   });
+
+  const loadProjectFiles = useCallback(async () => {
+    if (!sessionId) return;
+    
+    try {
+      // Send load_code message through websocket
+      send(MessageType.LOAD_CODE, {
+        session_id: sessionId,
+      });
+    } catch (error) {
+      console.error('Failed to load project files:', error);
+    }
+  }, [sessionId, send]);
+
+  // Load project files when switching to code view
+  useEffect(() => {
+    if (currentView === "code" && Object.keys(projectFiles).length === 0) {
+      loadProjectFiles();
+    }
+  }, [currentView, projectFiles, loadProjectFiles]);
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
@@ -655,133 +708,163 @@ const Create = () => {
               </a>
             </UrlBarContainer>
             <IframeArea>
-              {iframeError ? (
-                <IframeErrorContainer>
-                  <Heart size={64} />
-                  <ErrorTitle style={{ marginTop: "24px" }}>
-                    Failed to load website
-                  </ErrorTitle>
-                  <ErrorText style={{ marginTop: "12px", textAlign: "center" }}>
-                    {iframeUrl} took too long to load or failed to respond.
-                  </ErrorText>
-                  <ErrorText style={{ marginTop: "8px", textAlign: "center" }}>
-                    This could be due to network issues or the website being
-                    temporarily unavailable.
-                  </ErrorText>
-                </IframeErrorContainer>
-              ) : !iframeUrl ? (
-                <IframeOverlay>
-                  <LoadingState />
-                </IframeOverlay>
-              ) : !iframeReady || isUpdateInProgress || !initCompleted ? (
-                <>
-                  <IframeResponsiveWrapper>
-                    <WebsiteIframe
-                      ref={iframeRef}
-                      src={iframeUrl}
-                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
-                      allow="fullscreen"
-                      referrerPolicy="no-referrer"
-                      loading="lazy"
-                      isResizing={isResizing}
-                      onLoad={handleIframeLoad}
-                      onError={handleIframeError}
-                      style={{
-                        visibility:
-                          iframeReady && !isUpdateInProgress
-                            ? "visible"
-                            : "hidden",
-                        width:
-                          typeof DEVICE_SPECS[selectedDevice].width === "number"
-                            ? `${DEVICE_SPECS[selectedDevice].width}px`
-                            : DEVICE_SPECS[selectedDevice].width,
-                        height:
-                          typeof DEVICE_SPECS[selectedDevice].height ===
-                            "number"
-                            ? `${DEVICE_SPECS[selectedDevice].height}px`
-                            : DEVICE_SPECS[selectedDevice].height,
-                        margin:
-                          selectedDevice === "desktop" ? "0" : "24px auto",
-                        display: "block",
-                        borderRadius: selectedDevice === "desktop" ? 0 : 16,
-                        boxShadow:
-                          selectedDevice === "desktop"
-                            ? "none"
-                            : "0 2px 16px rgba(0,0,0,0.12)",
-                        background: "#fff",
-                        boxSizing: "border-box",
-                      }}
-                    />
-                  </IframeResponsiveWrapper>
-                  <IframeOverlay>
-                    {isUpdateInProgress || (!iframeReady && !initCompleted) ? (
-                      <UpdateInProgressState />
-                    ) : (
-                      <LoadingState />
-                    )}
-                  </IframeOverlay>
-                </>
+              {currentView === "code" ? (
+                <CodeViewer
+                  files={projectFiles}
+                  onFileChange={(path, content) => {
+                    setProjectFiles(prev => ({
+                      ...prev,
+                      [path]: content
+                    }));
+                  }}
+                  onSave={(files) => {
+                    // Send updated files to backend
+                    try {
+                      send(MessageType.SAVE_FILES, {
+                        files: files,
+                        session_id: sessionId,
+                      });
+                      console.log('Saving files to Docker:', Object.keys(files).length, 'files');
+                    } catch (error) {
+                      console.error('Failed to save files:', error);
+                    }
+                  }}
+                />
               ) : (
-                <IframeResponsiveWrapper>
-                  <WebsiteIframe
-                    ref={iframeRef}
-                    src={iframeUrl}
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
-                    allow="fullscreen"
-                    referrerPolicy="no-referrer"
-                    loading="lazy"
-                    isResizing={isResizing}
-                    onLoad={handleIframeLoad}
-                    onError={handleIframeError}
-                    style={{
-                      visibility:
-                        iframeReady && !isUpdateInProgress
-                          ? "visible"
-                          : "hidden",
-                      width:
-                        typeof DEVICE_SPECS[selectedDevice].width === "number"
-                          ? `${DEVICE_SPECS[selectedDevice].width}px`
-                          : DEVICE_SPECS[selectedDevice].width,
-                      height:
-                        typeof DEVICE_SPECS[selectedDevice].height === "number"
-                          ? `${DEVICE_SPECS[selectedDevice].height}px`
-                          : DEVICE_SPECS[selectedDevice].height,
-                      margin: selectedDevice === "desktop" ? "0" : "24px auto",
-                      display: "block",
-                      borderRadius: selectedDevice === "desktop" ? 0 : 16,
-                      boxShadow:
-                        selectedDevice === "desktop"
-                          ? "none"
-                          : "0 2px 16px rgba(0,0,0,0.12)",
-                      background: "#fff",
-                      boxSizing: "border-box",
-                    }}
-                  />
-                </IframeResponsiveWrapper>
+                <>
+                  {iframeError ? (
+                    <IframeErrorContainer>
+                      <Heart size={64} />
+                      <ErrorTitle style={{ marginTop: "24px" }}>
+                        Failed to load website
+                      </ErrorTitle>
+                      <ErrorText style={{ marginTop: "12px", textAlign: "center" }}>
+                        {iframeUrl} took too long to load or failed to respond.
+                      </ErrorText>
+                      <ErrorText style={{ marginTop: "8px", textAlign: "center" }}>
+                        This could be due to network issues or the website being
+                        temporarily unavailable.
+                      </ErrorText>
+                    </IframeErrorContainer>
+                  ) : !iframeUrl ? (
+                    <IframeOverlay>
+                      <LoadingState />
+                    </IframeOverlay>
+                  ) : !iframeReady || isUpdateInProgress || !initCompleted ? (
+                    <>
+                      <IframeResponsiveWrapper>
+                        <WebsiteIframe
+                          ref={iframeRef}
+                          src={iframeUrl}
+                          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+                          allow="fullscreen"
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          isResizing={isResizing}
+                          onLoad={handleIframeLoad}
+                          onError={handleIframeError}
+                          style={{
+                            visibility:
+                              iframeReady && !isUpdateInProgress
+                                ? "visible"
+                                : "hidden",
+                            width:
+                              typeof DEVICE_SPECS[selectedDevice].width === "number"
+                                ? `${DEVICE_SPECS[selectedDevice].width}px`
+                                : DEVICE_SPECS[selectedDevice].width,
+                            height:
+                              typeof DEVICE_SPECS[selectedDevice].height ===
+                                "number"
+                                ? `${DEVICE_SPECS[selectedDevice].height}px`
+                                : DEVICE_SPECS[selectedDevice].height,
+                            margin:
+                              selectedDevice === "desktop" ? "0" : "24px auto",
+                            display: "block",
+                            borderRadius: selectedDevice === "desktop" ? 0 : 16,
+                            boxShadow:
+                              selectedDevice === "desktop"
+                                ? "none"
+                                : "0 2px 16px rgba(0,0,0,0.12)",
+                            background: "#fff",
+                            boxSizing: "border-box",
+                          }}
+                        />
+                      </IframeResponsiveWrapper>
+                      <IframeOverlay>
+                        {isUpdateInProgress || (!iframeReady && !initCompleted) ? (
+                          <UpdateInProgressState />
+                        ) : (
+                          <LoadingState />
+                        )}
+                      </IframeOverlay>
+                    </>
+                  ) : (
+                    <IframeResponsiveWrapper>
+                      <WebsiteIframe
+                        ref={iframeRef}
+                        src={iframeUrl}
+                        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+                        allow="fullscreen"
+                        referrerPolicy="no-referrer"
+                        loading="lazy"
+                        isResizing={isResizing}
+                        onLoad={handleIframeLoad}
+                        onError={handleIframeError}
+                        style={{
+                          visibility:
+                            iframeReady && !isUpdateInProgress
+                              ? "visible"
+                              : "hidden",
+                          width:
+                            typeof DEVICE_SPECS[selectedDevice].width === "number"
+                              ? `${DEVICE_SPECS[selectedDevice].width}px`
+                              : DEVICE_SPECS[selectedDevice].width,
+                          height:
+                            typeof DEVICE_SPECS[selectedDevice].height === "number"
+                              ? `${DEVICE_SPECS[selectedDevice].height}px`
+                              : DEVICE_SPECS[selectedDevice].height,
+                          margin: selectedDevice === "desktop" ? "0" : "24px auto",
+                          display: "block",
+                          borderRadius: selectedDevice === "desktop" ? 0 : 16,
+                          boxShadow:
+                            selectedDevice === "desktop"
+                              ? "none"
+                              : "0 2px 16px rgba(0,0,0,0.12)",
+                          background: "#fff",
+                          boxSizing: "border-box",
+                        }}
+                      />
+                    </IframeResponsiveWrapper>
+                  )}
+                </>
               )}
             </IframeArea>
             <BottomBar>
               <ToggleGroup>
                 <ToggleButton
-                  active={true}
+                  active={currentView === "preview"}
                   disabled={
                     !iframeUrl ||
                     !iframeReady ||
                     isUpdateInProgress ||
                     !initCompleted
                   }
+                  onClick={() => setCurrentView("preview")}
                 >
+                  <Eye size={16} style={{ marginRight: '6px' }} />
                   Preview
                 </ToggleButton>
                 <ToggleButton
-                  active={false}
+                  active={currentView === "code"}
                   disabled={
                     !iframeUrl ||
                     !iframeReady ||
                     isUpdateInProgress ||
                     !initCompleted
                   }
+                  onClick={() => setCurrentView("code")}
                 >
+                  <Code size={16} style={{ marginRight: '6px' }} />
                   Code
                 </ToggleButton>
               </ToggleGroup>

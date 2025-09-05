@@ -121,10 +121,10 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
         
         file_map = {}
         
-        # Get source files
+        # Get all project files from /app directory (excluding node_modules)
         try:
-            # Create tar archive of source directory
-            tar_stream, _ = container.get_archive(DEFAULT_CODE_PATH)
+            # Load from entire project root to get all files
+            tar_stream, _ = container.get_archive("/app")
             
             # Extract tar archive
             tar_data = b''.join(tar_stream)
@@ -132,24 +132,28 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
             
             for member in tar_file.getmembers():
                 if member.isfile():
-                    # Get relative path from /app/src
-                    rel_path = member.path
-                    if rel_path.startswith('src/'):
-                        rel_path = rel_path[4:]  # Remove 'src/' prefix
+                    # Skip node_modules, .git, and other unwanted directories
+                    if any(excluded in member.path for excluded in ['node_modules', '.git', 'dist', 'build', '.next']):
+                        continue
                     
-                    full_path = f"{DEFAULT_CODE_PATH}/{rel_path}"
+                    # Get the full path including /app prefix
+                    full_path = f"/{member.path}"
                     
                     # Extract file content
                     file_obj = tar_file.extractfile(member)
                     if file_obj:
-                        file_map[full_path] = file_obj.read().decode('utf-8', errors='ignore')
+                        try:
+                            file_map[full_path] = file_obj.read().decode('utf-8', errors='ignore')
+                        except Exception as e:
+                            print(f"Error reading file {full_path}: {e}")
+                            continue
             
             tar_file.close()
             
         except Exception as e:
-            print(f"Error loading source files: {e}")
+            print(f"Error loading project files: {e}")
         
-        # Get package.json
+        # Get package.json specifically
         package_json = "{}"
         try:
             tar_stream, _ = container.get_archive(f"{DEFAULT_PROJECT_ROOT}/package.json")
@@ -168,6 +172,7 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
         except Exception as e:
             print(f"Error loading package.json: {e}")
         
+        print(f"Loaded {len(file_map)} files from sandbox {sandbox_id}")
         return file_map, package_json
     
     def edit_code(self, sandbox_id: str, code_map: Dict[str, str]) -> dict:
