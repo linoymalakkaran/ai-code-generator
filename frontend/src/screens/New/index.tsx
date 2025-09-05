@@ -31,6 +31,7 @@ const NewScreen: React.FC = () => {
     <Outer className="flex flex-row items-center flex-1">
       <CenterColumn className="flex flex-col gap-16 flex-1">
         <LogoTitleGroup className="flex flex-col gap-2">
+          <img src="src/assets/logo.png"/>
           <h1 className="text-2xl font-bold">What do you want build?</h1>
           <p className="text-xl font-normal opacity-90">
             Build your next web app with AI.
@@ -40,10 +41,11 @@ const NewScreen: React.FC = () => {
           <TextareaWrapper>
             <PaperclipIcon />
             <Textarea
-              rows={7}
+              rows={10}
               placeholder="What do you want to build?"
               value={input}
-              className="!bg-black"
+              className="min-h-32"
+              style={{ backgroundColor: "#1e1e1e" }}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                 setInput(e.target.value)
               }
