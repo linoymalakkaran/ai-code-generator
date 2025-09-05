@@ -720,6 +720,10 @@ const Create = () => {
                   onSave={(files) => {
                     // Send updated files to backend
                     try {
+                      console.log('Files being saved:', files);
+                      console.log('File paths:', Object.keys(files));
+                      console.log('File count:', Object.keys(files).length);
+                      
                       send(MessageType.SAVE_FILES, {
                         files: files,
                         session_id: sessionId,

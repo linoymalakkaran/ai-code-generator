@@ -29,6 +29,7 @@ class MessageType(Enum):
     AGENT_PARTIAL = "agent_partial"
     AGENT_FINAL = "agent_final"
     LOAD_CODE = "load_code"
+    SAVE_FILES = "save_files"
     EDIT_CODE = "edit_code"
     UPDATE_IN_PROGRESS = "update_in_progress"
     UPDATE_FILE = "update_file"
@@ -482,6 +483,23 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
                         print(f"📁 Processing LOAD_CODE message for session: {session_id}")
                         code_map = await agent.load_code(session_id=session_id)
                         response = Message.new(MessageType.LOAD_CODE, code_map).to_dict()
+                        await manager.send_message(response, session_id)
+                    
+                    case MessageType.SAVE_FILES.value:
+                        print(f"💾 Processing SAVE_FILES message for session: {session_id}")
+                        files = msg["data"]["files"]
+                        print(f"💾 Saving {len(files)} files for session: {session_id}")
+                        
+                        # Save files to Docker container
+                        result = await agent.edit_code(session_id=session_id, code_map=files)
+                        
+                        response = Message.new(MessageType.SAVE_FILES, {
+                            "status": "success",
+                            "message": f"Files saved successfully to session {session_id}",
+                            "session_id": session_id
+                        }).to_dict()
+                        
+                        print(f"📤 Sending SAVE_FILES response to session {session_id}: {response}")
                         await manager.send_message(response, session_id)
                     
                     case _:
