@@ -9,6 +9,7 @@ import {
   TabletIcon,
   Code,
   Eye,
+  Download,
 } from "lucide-react";
 import { MessageType, Sender } from "../../types/messages";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -54,6 +55,7 @@ const Create = () => {
   const [currentView, setCurrentView] = useState<"preview" | "code">("preview");
   const [projectFiles, setProjectFiles] = useState<Record<string, string>>({});
   const [isLoadingCode, setIsLoadingCode] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   // Debug log for session_id
   useEffect(() => {
@@ -406,8 +408,10 @@ const Create = () => {
 
     [MessageType.LOAD_CODE]: (message: Message) => {
       // Handle the array format from backend: [files_object, package_json_string]
+      let files: Record<string, string> = {};
+      
       if (Array.isArray(message.data) && message.data.length >= 1) {
-        const files = message.data[0];
+        files = message.data[0];
         if (files && typeof files === 'object') {
           setProjectFiles(files);
           setIsLoadingCode(false);
@@ -415,9 +419,10 @@ const Create = () => {
         }
       } else if (message.data.files && typeof message.data.files === 'object') {
         // Fallback for object format
-        setProjectFiles(message.data.files);
+        files = message.data.files;
+        setProjectFiles(files);
         setIsLoadingCode(false);
-        console.log('Loaded project files:', Object.keys(message.data.files).length, 'files');
+        console.log('Loaded project files:', Object.keys(files).length, 'files');
       }
     },
 
@@ -477,6 +482,60 @@ const Create = () => {
       setIsLoadingCode(false);
     }
   }, [sessionId, send]);
+
+  const downloadProject = useCallback(async () => {
+    if (!sessionId) {
+      console.error('No session ID available for download');
+      return;
+    }
+
+    setIsDownloading(true);
+    
+    try {
+      console.log('Downloading project from server...');
+      
+      // Make HTTP request to download endpoint
+      const response = await fetch(`http://localhost:8000/api/sessions/${sessionId}/download`);
+      
+      if (!response.ok) {
+        throw new Error(`Download failed: ${response.status} ${response.statusText}`);
+      }
+      
+      // Get the ZIP blob from response
+      const zipBlob = await response.blob();
+      
+      console.log(`Downloaded ZIP file: ${zipBlob.size} bytes`);
+      
+      // Create download link and trigger download
+      const url = URL.createObjectURL(zipBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      
+      // Get filename from Content-Disposition header or use default
+      const contentDisposition = response.headers.get('Content-Disposition');
+      let filename = `project-${sessionId}-${new Date().toISOString().slice(0, 10)}.zip`;
+      
+      if (contentDisposition) {
+        const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+        if (filenameMatch && filenameMatch[1]) {
+          filename = filenameMatch[1].replace(/['"]/g, '');
+        }
+      }
+      
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      
+      console.log('Project downloaded successfully');
+    } catch (error) {
+      console.error('Failed to download project:', error);
+      alert('Failed to download project. Please try again.');
+    } finally {
+      setIsDownloading(false);
+    }
+  }, [sessionId]);
 
   // Load project files when switching to code view
   useEffect(() => {
@@ -953,16 +1012,37 @@ const Create = () => {
                   <ComputerIcon />
                 </DeviceButton>
               </DeviceGroup>
-              <DeployButton
-                disabled={
-                  !iframeUrl ||
-                  !iframeReady ||
-                  isUpdateInProgress ||
-                  !initCompleted
-                }
-              >
-                Deploy
-              </DeployButton>
+              <ActionButtonGroup>
+                <DownloadButton
+                  disabled={
+                    !iframeUrl ||
+                    !iframeReady ||
+                    isUpdateInProgress ||
+                    !initCompleted ||
+                    isDownloading ||
+                    !sessionId
+                  }
+                  onClick={downloadProject}
+                  title="Download project as ZIP"
+                >
+                  {isDownloading ? (
+                    <Loader2 size={16} style={{ marginRight: '6px', animation: 'spin 1s linear infinite' }} />
+                  ) : (
+                    <Download size={16} style={{ marginRight: '6px' }} />
+                  )}
+                  {isDownloading ? 'Downloading...' : 'Download'}
+                </DownloadButton>
+                <DeployButton
+                  disabled={
+                    !iframeUrl ||
+                    !iframeReady ||
+                    isUpdateInProgress ||
+                    !initCompleted
+                  }
+                >
+                  Deploy
+                </DeployButton>
+              </ActionButtonGroup>
             </BottomBar>
           </IframeContainer>
         ) : (
@@ -1360,5 +1440,29 @@ const DeployButton = styled.button`
   opacity: ${({ disabled }) => (disabled ? 0.6 : 1)};
   &:hover:not(:disabled) {
     background: #6d28d9;
+  }
+`;
+
+const ActionButtonGroup = styled.div`
+  display: flex;
+  gap: 12px;
+  align-items: center;
+`;
+
+const DownloadButton = styled.button`
+  background: #059669;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 20px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: ${({ disabled }) => (disabled ? "not-allowed" : "pointer")};
+  transition: background 0.15s;
+  opacity: ${({ disabled }) => (disabled ? 0.6 : 1)};
+  display: flex;
+  align-items: center;
+  &:hover:not(:disabled) {
+    background: #047857;
   }
 `;

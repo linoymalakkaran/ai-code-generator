@@ -177,3 +177,15 @@ def list_active_sandboxes() -> List[str]:
     except Exception as e:
         logger.error(f"Error listing active sandboxes: {e}")
         return []
+
+def create_project_zip(sandbox_id: str) -> bytes:
+    """
+    Create a ZIP file of the project from the Docker container.
+    """
+    try:
+        zip_data = sandbox_manager.create_project_zip(sandbox_id)
+        logger.info(f"Created ZIP file for sandbox {sandbox_id} ({len(zip_data)} bytes)")
+        return zip_data
+    except Exception as e:
+        logger.error(f"Error creating ZIP file for sandbox {sandbox_id}: {e}")
+        raise

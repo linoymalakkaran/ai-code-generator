@@ -215,16 +215,24 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
                     if any(excluded in member.path for excluded in ['node_modules', '.git', 'dist', 'build', '.next']):
                         continue
                     
-                    # Get the full path including /app prefix
-                    full_path = f"/{member.path}"
+                    # Remove /app prefix to get relative path for frontend
+                    # member.path looks like "app/src/index.js", we want "src/index.js"
+                    relative_path = member.path
+                    if relative_path.startswith('app/'):
+                        relative_path = relative_path[4:]  # Remove "app/" prefix
+                    
+                    # Skip if path is empty after removing prefix
+                    if not relative_path:
+                        continue
                     
                     # Extract file content
                     file_obj = tar_file.extractfile(member)
                     if file_obj:
                         try:
-                            file_map[full_path] = file_obj.read().decode('utf-8', errors='ignore')
+                            file_map[relative_path] = file_obj.read().decode('utf-8', errors='ignore')
+                            print(f"📄 Loaded file: {relative_path} ({len(file_map[relative_path])} chars)")
                         except Exception as e:
-                            print(f"Error reading file {full_path}: {e}")
+                            print(f"Error reading file {relative_path}: {e}")
                             continue
             
             tar_file.close()
@@ -393,6 +401,71 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
                 if sandbox_id in self.container_urls:
                     del self.container_urls[sandbox_id]
 
+    def create_project_zip(self, sandbox_id: str) -> bytes:
+        """Create a ZIP file of the project from the Docker container"""
+        print(f"Creating ZIP file for sandbox {sandbox_id}")
+        
+        container = self.containers.get(sandbox_id)
+        if not container:
+            raise ValueError(f"Sandbox {sandbox_id} not found")
+        
+        import zipfile
+        import io
+        
+        # Create ZIP file in memory
+        zip_buffer = io.BytesIO()
+        
+        with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+            try:
+                # Get all project files from /app directory
+                tar_stream, _ = container.get_archive("/app")
+                
+                # Extract tar archive
+                tar_data = b''.join(tar_stream)
+                tar_file = tarfile.open(fileobj=io.BytesIO(tar_data))
+                
+                exclude_patterns = [
+                    'node_modules', '.git', 'dist', 'build', '.next', 
+                    '.DS_Store', '.log', 'package-lock.json', 'yarn.lock'
+                ]
+                
+                for member in tar_file.getmembers():
+                    if member.isfile():
+                        # Skip excluded files/directories
+                        if any(excluded in member.path for excluded in exclude_patterns):
+                            continue
+                        
+                        # Remove 'app/' prefix from path for cleaner ZIP structure
+                        clean_path = member.path
+                        if clean_path.startswith('app/'):
+                            clean_path = clean_path[4:]
+                        
+                        # Skip if path is empty after removing prefix
+                        if not clean_path:
+                            continue
+                        
+                        # Extract file content and add to ZIP
+                        file_obj = tar_file.extractfile(member)
+                        if file_obj:
+                            try:
+                                file_content = file_obj.read()
+                                zip_file.writestr(clean_path, file_content)
+                                print(f"📄 Added to ZIP: {clean_path}")
+                            except Exception as e:
+                                print(f"Error adding file {clean_path} to ZIP: {e}")
+                
+                tar_file.close()
+                
+            except Exception as e:
+                print(f"Error creating ZIP file: {e}")
+                raise
+        
+        zip_buffer.seek(0)
+        zip_data = zip_buffer.getvalue()
+        print(f"✅ Created ZIP file with {len(zip_data)} bytes")
+        
+        return zip_data
+
 # Global sandbox manager instance
 sandbox_manager = DockerSandboxManager()
 
@@ -405,3 +478,6 @@ def load_code(sandbox_id: str) -> Tuple[Dict[str, str], str]:
 
 def edit_code(sandbox_id: str, code_map: Dict[str, str]) -> dict:
     return sandbox_manager.edit_code(sandbox_id, code_map)
+
+def create_project_zip(sandbox_id: str) -> bytes:
+    return sandbox_manager.create_project_zip(sandbox_id)
