@@ -48,6 +48,7 @@ class MessageType(Enum):
     UPDATE_IN_PROGRESS = "update_in_progress"
     UPDATE_FILE = "update_file"
     UPDATE_COMPLETED = "update_completed"
+    TAB_SYNC = "tab_sync"
 
 
 @dataclass
@@ -599,26 +600,26 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
             msg = json.loads(data)
             print(f"📥 Parsed message for session {session_id}: {msg}")
             
-            # Check if session is busy processing another request
-            if manager.is_session_busy(session_id) and msg.get("type") != MessageType.INIT.value:
+            # Check if session is busy processing another request (only for USER messages)
+            if msg.get("type") == MessageType.USER.value and manager.is_session_busy(session_id):
                 print(f"⏳ Session {session_id} is busy, sending error response")
-                await manager.send_message({
+                await websocket.send_text(json.dumps({
                     "type": "error",
                     "message": "Session is busy processing another request. Please wait.",
                     "from_connection": connection_id
-                }, session_id)
+                }))
                 continue
             
-            # Set session as busy for processing requests
+            # Set session as busy ONLY for USER messages (AI processing)
             if msg.get("type") == MessageType.USER.value:
-                print(f"🔒 Setting session {session_id} as busy")
+                print(f"🔒 Setting session {session_id} as busy for AI processing")
                 manager.set_session_busy(session_id, True)
                 
                 # Broadcast to other tabs that this session is now busy
                 await manager.broadcast_to_session({
-                    "type": "session_busy",
-                    "message": "Another tab is processing a request...",
-                    "busy": True
+                    "type": MessageType.TAB_SYNC.value,
+                    "data": {"action": "session_busy", "busy": True},
+                    "session_id": session_id
                 }, session_id, sender_connection=connection_id)
             
             try:

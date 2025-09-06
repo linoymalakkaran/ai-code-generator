@@ -10,6 +10,7 @@ export enum MessageType {
   UPDATE_IN_PROGRESS = "update_in_progress",
   UPDATE_FILE = "update_file",
   UPDATE_COMPLETED = "update_completed",
+  TAB_SYNC = "tab_sync",
 }
 
 export enum Sender {

@@ -662,6 +662,7 @@ const Create = () => {
                   <p
                     style={{
                       whiteSpace: "pre-wrap",
+                      wordBreak: "break-word",
                       color:
                         msg.data.sender === Sender.USER ? "white" : "gray12",
                     }}
