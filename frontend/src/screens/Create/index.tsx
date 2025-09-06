@@ -53,6 +53,7 @@ const Create = () => {
   >("desktop");
   const [currentView, setCurrentView] = useState<"preview" | "code">("preview");
   const [projectFiles, setProjectFiles] = useState<Record<string, string>>({});
+  const [isLoadingCode, setIsLoadingCode] = useState(false);
 
   // Debug log for session_id
   useEffect(() => {
@@ -409,11 +410,13 @@ const Create = () => {
         const files = message.data[0];
         if (files && typeof files === 'object') {
           setProjectFiles(files);
+          setIsLoadingCode(false);
           console.log('Loaded project files:', Object.keys(files).length, 'files');
         }
       } else if (message.data.files && typeof message.data.files === 'object') {
         // Fallback for object format
         setProjectFiles(message.data.files);
+        setIsLoadingCode(false);
         console.log('Loaded project files:', Object.keys(message.data.files).length, 'files');
       }
     },
@@ -464,12 +467,14 @@ const Create = () => {
     if (!sessionId) return;
     
     try {
+      setIsLoadingCode(true);
       // Send load_code message through websocket
       send(MessageType.LOAD_CODE, {
         session_id: sessionId,
       });
     } catch (error) {
       console.error('Failed to load project files:', error);
+      setIsLoadingCode(false);
     }
   }, [sessionId, send]);
 
@@ -728,31 +733,45 @@ const Create = () => {
             </UrlBarContainer>
             <IframeArea>
               {currentView === "code" ? (
-                <CodeViewer
-                  files={projectFiles}
-                  onFileChange={(path, content) => {
-                    setProjectFiles(prev => ({
-                      ...prev,
-                      [path]: content
-                    }));
-                  }}
-                  onSave={(files) => {
-                    // Send updated files to backend
-                    try {
-                      console.log('Files being saved:', files);
-                      console.log('File paths:', Object.keys(files));
-                      console.log('File count:', Object.keys(files).length);
-                      
-                      send(MessageType.SAVE_FILES, {
-                        files: files,
-                        session_id: sessionId,
-                      });
-                      console.log('Saving files to Docker:', Object.keys(files).length, 'files');
-                    } catch (error) {
-                      console.error('Failed to save files:', error);
-                    }
-                  }}
-                />
+                isLoadingCode ? (
+                  <IframeErrorContainer>
+                    <SpinningIcon>
+                      <Loader2 size={64} />
+                    </SpinningIcon>
+                    <AnimatedText style={{ marginTop: "24px" }}>
+                      Loading project files...
+                    </AnimatedText>
+                    <p style={{ marginTop: "12px", textAlign: "center" }}>
+                      Please wait while we fetch your project files and folders.
+                    </p>
+                  </IframeErrorContainer>
+                ) : (
+                  <CodeViewer
+                    files={projectFiles}
+                    onFileChange={(path, content) => {
+                      setProjectFiles(prev => ({
+                        ...prev,
+                        [path]: content
+                      }));
+                    }}
+                    onSave={(files) => {
+                      // Send updated files to backend
+                      try {
+                        console.log('Files being saved:', files);
+                        console.log('File paths:', Object.keys(files));
+                        console.log('File count:', Object.keys(files).length);
+                        
+                        send(MessageType.SAVE_FILES, {
+                          files: files,
+                          session_id: sessionId,
+                        });
+                        console.log('Saving files to Docker:', Object.keys(files).length, 'files');
+                      } catch (error) {
+                        console.error('Failed to save files:', error);
+                      }
+                    }}
+                  />
+                )
               ) : (
                 <>
                   {iframeError ? (
@@ -883,11 +902,16 @@ const Create = () => {
                     !iframeUrl ||
                     !iframeReady ||
                     isUpdateInProgress ||
-                    !initCompleted
+                    !initCompleted ||
+                    isLoadingCode
                   }
                   onClick={() => setCurrentView("code")}
                 >
-                  <Code size={16} style={{ marginRight: '6px' }} />
+                  {isLoadingCode && currentView === "code" ? (
+                    <Loader2 size={16} style={{ marginRight: '6px', animation: 'spin 1s linear infinite' }} />
+                  ) : (
+                    <Code size={16} style={{ marginRight: '6px' }} />
+                  )}
                   Code
                 </ToggleButton>
               </ToggleGroup>
