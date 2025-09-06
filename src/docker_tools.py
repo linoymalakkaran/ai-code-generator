@@ -327,15 +327,27 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
                 tar.addfile(tarinfo, io.BytesIO(file_data))
                 tar.close()
                 
-                # Get parent directory
+                # Get parent directory and ensure it's absolute within the container
                 parent_dir = str(Path(sandbox_path).parent)
-                if parent_dir == '.':
-                    parent_dir = '/app/src'  # Default to src directory
                 
-                print(f"📂 Target directory: {parent_dir}")
+                # Convert relative paths to absolute container paths
+                if parent_dir == '.' or parent_dir == '':
+                    # File is in root, default to /app/src
+                    parent_dir = '/app/src'
+                elif not parent_dir.startswith('/'):
+                    # Relative path, prepend /app/
+                    parent_dir = f'/app/{parent_dir}'
+                elif parent_dir.startswith('/') and not parent_dir.startswith('/app/'):
+                    # Absolute path but not in /app/, prepend /app
+                    parent_dir = f'/app{parent_dir}'
+                
+                print(f"🔍 Original sandbox_path: {sandbox_path}")
+                print(f"📂 Resolved parent directory: {parent_dir}")
                 print(f"📄 Target filename: {filename}")
                 
-                # Ensure parent directory exists
+                # Construct full target path for verification
+                full_target_path = f"{parent_dir}/{filename}"
+                print(f"🎯 Full target path: {full_target_path}")                # Ensure parent directory exists
                 mkdir_result = container.exec_run(f"mkdir -p {parent_dir}")
                 if mkdir_result.exit_code != 0:
                     error_msg = f"Failed to create directory {parent_dir}: {mkdir_result.output.decode()}"
@@ -351,12 +363,24 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
                     print(f"✅ Successfully wrote file: {sandbox_path}")
                     successful_files.append(sandbox_path)
                     
-                    # Verify file was written
-                    verify_result = container.exec_run(f"ls -la {sandbox_path}")
+                    # Verify file was written using the full container path
+                    verify_result = container.exec_run(f"ls -la {full_target_path}")
                     if verify_result.exit_code == 0:
                         print(f"✅ File verified: {verify_result.output.decode().strip()}")
+                        
+                        # Also verify content
+                        cat_result = container.exec_run(f"head -c 100 {full_target_path}")
+                        if cat_result.exit_code == 0:
+                            print(f"📝 Content preview: {cat_result.output.decode()[:100]}...")
                     else:
                         print(f"⚠️ File verification failed: {verify_result.output.decode()}")
+                        
+                        # Try to list the parent directory to see what's there
+                        ls_result = container.exec_run(f"ls -la {parent_dir}")
+                        if ls_result.exit_code == 0:
+                            print(f"📋 Parent directory contents: {ls_result.output.decode()}")
+                        else:
+                            print(f"❌ Cannot list parent directory: {ls_result.output.decode()}")
                 else:
                     error_msg = f"put_archive returned False for {sandbox_path}"
                     print(f"❌ {error_msg}")

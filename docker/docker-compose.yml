@@ -16,7 +16,7 @@ services:
       - ../src:/app/src
       - ../baml_client:/app/baml_client
     networks:
-      - lovable-network
+      - adp-network
 
   # Frontend development server
   frontend:
@@ -31,10 +31,10 @@ services:
       - ../frontend/src:/app/src
       - ../frontend/public:/app/public
     networks:
-      - lovable-network
+      - adp-network
 
 networks:
-  lovable-network:
+  adp-network:
     driver: bridge
 
 volumes:
