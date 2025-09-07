@@ -29,11 +29,11 @@ const NewScreen: React.FC = () => {
 
   return (
     <Outer className="flex flex-row items-center flex-1">
-      <CenterColumn className="flex flex-col gap-16 flex-1">
+      <CenterColumn className="flex flex-col gap-8 flex-1">
         <LogoTitleGroup className="flex flex-col gap-2">
-          <img src="src/assets/logo.png"/>
-          <h1 className="text-2xl font-bold">What do you want build?</h1>
-          <p className="text-xl font-normal opacity-90">
+          <img src="src/assets/logo.png" />
+          <h1 className="text-4xl font-bold">What do you want build?</h1>
+          <p className="text-xl font-normal opacity-70">
             Build your next web app with AI.
           </p>
         </LogoTitleGroup>
@@ -75,14 +75,34 @@ const Outer = styled.div`
   flex-direction: row;
   align-items: center;
   background: url('src/assets/bg.jpg');
+  position: relative;
+  justify-content: center;
+  &::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    content: "";
+    background: rgba(0, 0, 0, 0.3);
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+  }
 `;
 
 const CenterColumn = styled.div`
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 100vw;
-  max-width: 100vw;
+  width: 100%;
+  max-width: 768px;
+  margin: auto;
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 24px;
+  padding: 48px 32px;
+  margin: 0 16px;
 `;
 
 const LogoTitleGroup = styled.div`
@@ -97,7 +117,7 @@ const PromptCard = styled.div`
   padding: 0px 0px 0px 0px;
   height: 150px;
   width: 100%;
-  max-width: 600px;
+  max-width: 768px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -109,6 +129,11 @@ const TextareaWrapper = styled.div`
   min-height: 90px;
   display: flex;
   align-items: stretch;
+  textarea {
+      border-radius: 24px;
+      padding: 24px;
+      font-size: 1rem;
+    }
 `;
 const PaperclipIcon = styled.div`
   position: absolute;

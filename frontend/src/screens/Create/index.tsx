@@ -120,11 +120,11 @@ const Create = () => {
       if (message.data.exists === true) {
         setSandboxExists(true);
         console.log("Sandbox already exists, skipping initial prompt");
-        
+
         // Load existing chat history if available
         if (message.data.chat_history && Array.isArray(message.data.chat_history)) {
           console.log(`Loading ${message.data.chat_history.length} messages from session history`);
-          
+
           const historyMessages: Message[] = message.data.chat_history.map((historyMsg: any) => ({
             id: historyMsg.id || Math.random().toString(36).substr(2, 9),
             type: MessageType.AGENT_FINAL, // Default to final message type
@@ -135,7 +135,7 @@ const Create = () => {
             },
             session_id: sessionId,
           }));
-          
+
           setMessages(prev => [...historyMessages, ...prev]);
         }
       }
@@ -409,7 +409,7 @@ const Create = () => {
     [MessageType.LOAD_CODE]: (message: Message) => {
       // Handle the array format from backend: [files_object, package_json_string]
       let files: Record<string, string> = {};
-      
+
       if (Array.isArray(message.data) && message.data.length >= 1) {
         files = message.data[0];
         if (files && typeof files === 'object') {
@@ -470,7 +470,7 @@ const Create = () => {
 
   const loadProjectFiles = useCallback(async () => {
     if (!sessionId) return;
-    
+
     try {
       setIsLoadingCode(true);
       // Send load_code message through websocket
@@ -490,44 +490,44 @@ const Create = () => {
     }
 
     setIsDownloading(true);
-    
+
     try {
       console.log('Downloading project from server...');
-      
+
       // Make HTTP request to download endpoint
       const response = await fetch(`http://localhost:8000/api/sessions/${sessionId}/download`);
-      
+
       if (!response.ok) {
         throw new Error(`Download failed: ${response.status} ${response.statusText}`);
       }
-      
+
       // Get the ZIP blob from response
       const zipBlob = await response.blob();
-      
+
       console.log(`Downloaded ZIP file: ${zipBlob.size} bytes`);
-      
+
       // Create download link and trigger download
       const url = URL.createObjectURL(zipBlob);
       const link = document.createElement('a');
       link.href = url;
-      
+
       // Get filename from Content-Disposition header or use default
       const contentDisposition = response.headers.get('Content-Disposition');
       let filename = `project-${sessionId}-${new Date().toISOString().slice(0, 10)}.zip`;
-      
+
       if (contentDisposition) {
         const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
         if (filenameMatch && filenameMatch[1]) {
           filename = filenameMatch[1].replace(/['"]/g, '');
         }
       }
-      
+
       link.download = filename;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      
+
       console.log('Project downloaded successfully');
     } catch (error) {
       console.error('Failed to download project:', error);
@@ -819,7 +819,7 @@ const Create = () => {
                         console.log('Files being saved:', files);
                         console.log('File paths:', Object.keys(files));
                         console.log('File count:', Object.keys(files).length);
-                        
+
                         send(MessageType.SAVE_FILES, {
                           files: files,
                           session_id: sessionId,
@@ -1202,8 +1202,10 @@ const TypingDot = styled.div`
 `;
 
 const ResizeHandle = styled.div`
-  width: 4px;
+  width: 2px;
   cursor: col-resize;
+  background: #272727;
+  margin: 0px 4px;
   transition: background-color 0.2s ease;
 
   &:hover {
@@ -1296,7 +1298,7 @@ const SpinningIcon = styled.div`
 const IconButton = styled.button`
   background: none;
   border: none;
-  color: #374151;
+  color: #c7c7c7;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1351,8 +1353,7 @@ const ChecklistText = styled.div`
 const UrlBarContainer = styled.div`
   display: flex;
   align-items: center;
-  background: #e9ecef;
-  border-bottom: 1px solid #e5e7eb;
+  background: #0a0a0a;
   padding: 6px 12px;
   gap: 8px;
 `;
@@ -1373,8 +1374,7 @@ const BottomBar = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #e9ecef;
-  border-top: 1px solid #e5e7eb;
+  background: #0a0a0a;
   padding: 0 24px;
   height: 56px;
   position: absolute;
@@ -1387,17 +1387,22 @@ const BottomBar = styled.div`
 const ToggleGroup = styled.div`
   display: flex;
   gap: 8px;
+  align-items: center;
 `;
 
 const ToggleButton = styled.button<{ active?: boolean }>`
   background: ${({ active }) => (active ? "#f8f9fa" : "#e9ecef")};
   color: ${({ active, disabled }) =>
     disabled ? "#9ca3af" : active ? "#1f2937" : "#6b7280"};
+  display: flex;
   border: 1px solid #d1d5db;
   border-radius: 6px;
   padding: 6px 18px;
   font-size: 15px;
   font-weight: 500;
+  height: 40px;
+  border-radius: 30px;
+  align-items: center;
   cursor: ${({ disabled }) => (disabled ? "not-allowed" : "pointer")};
   transition: background 0.15s, color 0.15s;
   &:hover:not(:disabled) {
@@ -1411,18 +1416,28 @@ const DeviceGroup = styled.div`
 `;
 
 const DeviceButton = styled.button<{ active?: boolean }>`
-  background: ${({ active }) => (active ? "#3b82f6" : "#e9ecef")};
+  background: ${({ active }) => (active ? "#e9ecef" : "transparent")};
   color: ${({ active, disabled }) =>
     disabled ? "#9ca3af" : active ? "white" : "#6b7280"};
   border: 1px solid #d1d5db;
   border-radius: 6px;
-  padding: 6px 14px;
   font-size: 14px;
   font-weight: 500;
   cursor: ${({ disabled }) => (disabled ? "not-allowed" : "pointer")};
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: #fff;
   transition: background 0.15s, color 0.15s;
+  svg {
+    width: 20px;
+    height: 20px;
+  }
   &:hover:not(:disabled) {
-    background: #1d4ed8;
+    background: #0a0a0a;
     color: white;
   }
 `;
