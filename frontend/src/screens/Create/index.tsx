@@ -10,6 +10,7 @@ import {
   Code,
   Eye,
   Download,
+  ArrowUp,
 } from "lucide-react";
 import { MessageType, Sender } from "../../types/messages";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -22,6 +23,7 @@ import styled from "styled-components";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useMessageBus } from "../../hooks/useMessageBus";
 import { CodeViewer } from "@/components/CodeViewer";
+import { Textarea } from "@/components/ui/textarea";
 
 const DEVICE_SPECS = {
   mobile: { width: 390, height: 844 },
@@ -746,18 +748,20 @@ const Create = () => {
         </ChatHistory>
 
         <ChatInputContainer>
-          <Input
-            placeholder="Ask AI..."
+          <Textarea
+          className="h-24"
+            placeholder="Ask ADP0 to edit or create"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
             disabled={!isConnected || !iframeReady}
           />
           <Button
+            className="absolute right-4 bottom-4 rounded-full w-10 h-10 shadow-md hover:shadow-lg"
             onClick={handleSendMessage}
             disabled={!isConnected || !iframeReady || !inputValue.trim()}
           >
-            Send
+            <ArrowUp />
           </Button>
         </ChatInputContainer>
       </Sidebar>
@@ -1032,7 +1036,7 @@ const Create = () => {
                   )}
                   {isDownloading ? 'Downloading...' : 'Download'}
                 </DownloadButton>
-                <DeployButton
+                {/* <DeployButton
                   disabled={
                     !iframeUrl ||
                     !iframeReady ||
@@ -1041,7 +1045,7 @@ const Create = () => {
                   }
                 >
                   Deploy
-                </DeployButton>
+                </DeployButton> */}
               </ActionButtonGroup>
             </BottomBar>
           </IframeContainer>
@@ -1156,6 +1160,7 @@ const ChatInputContainer = styled.div`
   display: flex;
   flex-direction: row;
   gap: 8px;
+  position: relative;
 `;
 
 const ErrorMessage = styled.div`
@@ -1204,7 +1209,7 @@ const TypingDot = styled.div`
 const ResizeHandle = styled.div`
   width: 2px;
   cursor: col-resize;
-  background: #272727;
+  background: rgb(30, 30, 30);
   margin: 0px 4px;
   transition: background-color 0.2s ease;
 
@@ -1353,7 +1358,7 @@ const ChecklistText = styled.div`
 const UrlBarContainer = styled.div`
   display: flex;
   align-items: center;
-  background: #0a0a0a;
+  background: rgb(30, 30, 30);
   padding: 6px 12px;
   gap: 8px;
 `;
@@ -1374,7 +1379,7 @@ const BottomBar = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #0a0a0a;
+  background: rgb(30, 30, 30);
   padding: 0 24px;
   height: 56px;
   position: absolute;

@@ -811,7 +811,7 @@ async def health_check():
 
 @app.get("/")
 async def root():
-    return {"message": "Lovable Clone Docker Server is running"}
+    return {"message": "ADP0 Docker Server is running"}
 
 
 if __name__ == "__main__":

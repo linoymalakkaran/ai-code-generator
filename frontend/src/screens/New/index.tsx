@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import styled from "styled-components";
 import { useNavigate } from "react-router-dom";
+import { ArrowUp } from "lucide-react";
 
 // Generate UUID v4
 const generateUUID = (): string => {
@@ -31,15 +32,14 @@ const NewScreen: React.FC = () => {
     <Outer className="flex flex-row items-center flex-1">
       <CenterColumn className="flex flex-col gap-8 flex-1">
         <LogoTitleGroup className="flex flex-col gap-2">
-          <img src="src/assets/logo.png" />
-          <h1 className="text-4xl font-bold">What do you want build?</h1>
+          <img src="src/assets/logo-without-text.png" />
+          <h1 className="text-3xl mb-0 font-bold">Build with intelligence.</h1>
           <p className="text-xl font-normal opacity-70">
-            Build your next web app with AI.
+            From an idea to a live web app prototype
           </p>
         </LogoTitleGroup>
         <PromptCard>
           <TextareaWrapper>
-            <PaperclipIcon />
             <Textarea
               rows={10}
               placeholder="What do you want to build?"
@@ -57,7 +57,7 @@ const NewScreen: React.FC = () => {
               }}
             />
             <RunButton>
-              <Button onClick={handleStartBuilding}>Start Building</Button>
+              <Button onClick={handleStartBuilding} className="rounded-full w-12 h-12 shadow-md hover:rotate-90 hover:shadow-lg"><ArrowUp /></Button>
             </RunButton>
           </TextareaWrapper>
         </PromptCard>
@@ -97,10 +97,6 @@ const CenterColumn = styled.div`
   max-width: 768px;
   margin: auto;
   z-index: 2;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 24px;
   padding: 48px 32px;
   margin: 0 16px;
 `;
