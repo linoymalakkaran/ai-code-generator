@@ -90,8 +90,11 @@ async def download_project(session_id: str):
         sandbox_id = session_data["container_data"]["sandbox_id"]
         print(f"📦 Creating ZIP for sandbox: {sandbox_id}")
         
-        # Create ZIP file directly from Docker container
-        zip_data = agent.create_project_zip(session_id)
+        # Import the tools facade to create ZIP directly from sandbox_id
+        from tools import create_project_zip
+        
+        # Create ZIP file directly from Docker container using sandbox_id
+        zip_data = create_project_zip(sandbox_id)
         
         # Generate filename with session ID and date
         filename = f"project-{session_id}-{datetime.now().strftime('%Y-%m-%d')}.zip"
