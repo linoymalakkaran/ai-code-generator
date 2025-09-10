@@ -16,7 +16,6 @@ export class WebSocketBus {
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
   private reconnectDelay = 1000;
-  private isConnecting = false;
   private connectionPromise: Promise<WebSocket> | null = null;
 
   constructor(config: WebSocketBusConfig) {

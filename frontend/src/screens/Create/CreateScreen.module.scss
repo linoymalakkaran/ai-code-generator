@@ -2,444 +2,477 @@
 // Converted from styled-components
 
 .pageContainer {
-  display: flex;
-  flex-direction: row;
-  width: 100%;
-  height: 100%;
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    height: 100%;
 }
 
 .sidebar {
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  color: white;
-  gap: 24px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    color: white;
+    gap: 24px;
 }
 
 .mainContent {
-  flex-grow: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  
-  &.hasIframe {
-    align-items: stretch;
-    justify-content: stretch;
-    gap: 0;
-  }
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+
+    &.hasIframe {
+        align-items: stretch;
+        justify-content: stretch;
+        gap: 0;
+    }
 }
 
 .checklist {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 48px;
 }
 
 .checklistItem {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
 }
 
 .appHeader {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
 }
 
 .chatHistory {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  overflow-y: auto;
-  flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    flex-grow: 1;
 }
 
 .messageContainer {
-  display: flex;
-  flex-direction: row;
-  
-  &.isUser {
-    justify-content: flex-end;
-  }
-  
-  &.isBot {
-    justify-content: flex-start;
-  }
+    display: flex;
+    flex-direction: row;
+
+    &.isUser {
+        justify-content: flex-end;
+    }
+
+    &.isBot {
+        justify-content: flex-start;
+    }
 }
 
 .messageBubble {
-  padding: 12px;
-  border-radius: 8px;
-  max-width: 70%;
+    padding: 8px;
+    border-radius: 8px;
+    max-width: 70%;
+    border: 1px solid hsl(var(--border));
+
+    // User message styling
+    .messageContainer.isUser & {
+        background: var(--primary);
+        color: var(--primary-foreground);
+        border-color: var(--primary);
+    }
+
+    // AI/Bot message styling  
+    .messageContainer.isBot & {
+        background: var(--muted);
+        color: var(--primary);
+        border-color: var(--border);
+    }
 }
 
 .chatInputContainer {
-  margin-top: auto;
-  display: flex;
-  flex-direction: row;
-  gap: 8px;
-  position: relative;
+    margin-top: auto;
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    position: relative;
 }
 
 .errorMessage {
-  border: 1px solid #f87171;
-  border-radius: 6px;
-  padding: 12px;
-  margin-top: 16px;
+    border: 1px solid #f87171;
+    border-radius: 6px;
+    padding: 12px;
+    margin-top: 16px;
 }
 
 .typingIndicator {
-  display: flex;
-  gap: 4px;
-  margin-top: 8px;
-  justify-content: flex-start;
+    display: flex;
+    gap: 4px;
+    margin-top: 8px;
+    justify-content: flex-start;
 }
 
 .typingDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: #9ca3af;
-  animation: typing 1.4s infinite ease-in-out;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #9ca3af;
+    animation: typing 1.4s infinite ease-in-out;
 
-  &:nth-child(1) {
-    animation-delay: -0.32s;
-  }
+    &:nth-child(1) {
+        animation-delay: -0.32s;
+    }
 
-  &:nth-child(2) {
-    animation-delay: -0.16s;
-  }
+    &:nth-child(2) {
+        animation-delay: -0.16s;
+    }
 }
 
 @keyframes typing {
-  0%,
-  80%,
-  100% {
-    transform: scale(0.8);
-    opacity: 0.5;
-  }
-  40% {
-    transform: scale(1);
-    opacity: 1;
-  }
+
+    0%,
+    80%,
+    100% {
+        transform: scale(0.8);
+        opacity: 0.5;
+    }
+
+    40% {
+        transform: scale(1);
+        opacity: 1;
+    }
 }
 
 .resizeHandle {
-  width: 2px;
-  cursor: col-resize;
-  background: rgb(30, 30, 30);
-  margin: 0px 4px;
-  transition: background-color 0.2s ease;
+    width: 2px;
+    cursor: col-resize;
+    background: #c4c4c4;
+    margin: 0px 4px;
+    transition: background-color 0.2s ease;
 
-  &:hover {
-    background-color: #9ca3af;
-  }
+    &:hover {
+        background-color: #9ca3af;
+    }
 
-  &:active {
-    background-color: #3b82f6;
-  }
+    &:active {
+        background-color: #3b82f6;
+    }
 }
 
 .iframeContainer {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: auto;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: auto;
 }
 
 .iframeArea {
-  position: relative;
-  width: 100%;
-  height: calc(100% - 56px - 40px); /* subtract bottom bar and url bar height */
-  min-height: 0;
-  padding: 0;
-  margin: 0;
-  box-sizing: border-box;
+    position: relative;
+    width: 100%;
+    height: calc(100% - 56px - 40px);
+    /* subtract bottom bar and url bar height */
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    box-sizing: border-box;
 }
 
 .iframeResponsiveWrapper {
-  width: 100%;
-  height: 100%;
-  overflow: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 
-  & > iframe {
-    max-width: 100%;
-    max-height: 100%;
-  }
+    &>iframe {
+        max-width: 100%;
+        max-height: 100%;
+    }
 }
 
 .websiteIframe {
-  width: 100%;
-  height: 100%;
-  border: none;
-  display: block;
-  box-sizing: border-box;
-  
-  &.isResizing {
-    pointer-events: none;
-  }
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+    box-sizing: border-box;
+
+    &.isResizing {
+        pointer-events: none;
+    }
 }
 
 .iframeErrorContainer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
 }
 
 .iframeOverlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  z-index: 2;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
 }
 
 .spinningIcon {
-  animation: spin 1s linear infinite;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #9ca3af;
+    animation: spin 1s linear infinite;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #9ca3af;
 }
 
 @keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .iconButton {
-  background: none;
-  border: none;
-  color: #c7c7c7;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px;
-  border-radius: 4px;
-  cursor: pointer;
+    background: none;
+    border: none;
+    color: #c7c7c7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: 4px;
+    cursor: pointer;
 
-  &:hover {
-    background-color: #f8f9fa;
-  }
+    &:hover {
+        background-color: #f8f9fa;
+    }
 }
 
 .animatedText {
-  font-size: 18px;
-  font-weight: 500;
-  color: #374151;
-  animation: pulse 1.5s infinite;
+    font-size: 18px;
+    font-weight: 500;
+    color: #374151;
+    animation: pulse 1.5s infinite;
 }
 
 @keyframes pulse {
-  0% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-  100% {
-    opacity: 1;
-  }
+    0% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.5;
+    }
+
+    100% {
+        opacity: 1;
+    }
 }
 
 .errorTitle {
-  font-size: 18px;
-  font-weight: 500;
-  color: #374151;
+    font-size: 18px;
+    font-weight: 500;
+    color: #374151;
 }
 
 .errorText {
-  font-size: 14px;
+    font-size: 14px;
 }
 
 .connectTitle {
-  font-size: 18px;
-  font-weight: 500;
+    font-size: 18px;
+    font-weight: 500;
 }
 
 .checklistText {
-  font-size: 14px;
-  color: #6b7280;
+    font-size: 14px;
+    color: #6b7280;
 }
 
 .urlBarContainer {
-  display: flex;
-  align-items: center;
-  background: rgb(30, 30, 30);
-  padding: 6px 12px;
-  gap: 8px;
+    display: flex;
+    align-items: center;
+    background: var(--primary);
+    padding: 6px 12px;
+    gap: 8px;
+
+    a {
+        color: var(--primary-foreground);
+    }
 }
 
 .urlInput {
-  flex: 1;
-  background: #f1f3f5;
-  border: none;
-  color: #374151;
-  border-radius: 4px;
-  padding: 4px 8px;
-  font-size: 14px;
-  outline: none;
+    flex: 1;
+    background: #f1f3f5;
+    border: none;
+    color: #374151;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 14px;
+    outline: none;
 }
 
 .bottomBar {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: rgb(30, 30, 30);
-  padding: 0 24px;
-  height: 56px;
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 3;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--primary);
+    padding: 0 24px;
+    height: 56px;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
 }
 
 .toggleGroup {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+    display: flex;
+    gap: 8px;
+    align-items: center;
 }
 
 .toggleButton {
-  background: #e9ecef;
-  color: #6b7280;
-  display: flex;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  padding: 6px 18px;
-  font-size: 15px;
-  font-weight: 500;
-  height: 40px;
-  border-radius: 30px;
-  align-items: center;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-  
-  &.active {
-    background: #f8f9fa;
-    color: #1f2937;
-  }
-  
-  &:disabled {
-    color: #9ca3af;
-    cursor: not-allowed;
-  }
-  
-  &:hover:not(:disabled) {
-    background: #e5e7eb;
-  }
+    background: var(--primary-foreground);
+    color: var(--primary);
+    display: flex;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 6px 18px;
+    font-size: 15px;
+    font-weight: 500;
+    height: 40px;
+    border-radius: 30px;
+    align-items: center;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+
+
+
+
+    &:disabled {
+        color: #9ca3af;
+        cursor: not-allowed;
+    }
+
+    &:hover:not(:disabled) {
+        background: var(--primary-foreground);
+    }
+
+    &.active {
+        background: #1e2d43;
+        color: var(--primary-foreground);
+
+        &:hover {
+            background: #1e2d43;
+            color: var(--primary-foreground);
+        }
+    }
 }
 
 .deviceGroup {
-  display: flex;
-  gap: 8px;
+    display: flex;
+    gap: 8px;
 }
 
 .deviceButton {
-  background: transparent;
-  color: #6b7280;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  transition: background 0.15s, color 0.15s;
-  
-  &.active {
-    background: #e9ecef;
-    color: white;
-  }
-  
-  &:disabled {
-    color: #9ca3af;
-    cursor: not-allowed;
-  }
-  
-  svg {
-    width: 20px;
-    height: 20px;
-  }
-  
-  &:hover:not(:disabled) {
-    background: #0a0a0a;
-    color: white;
-  }
+    background: transparent;
+    color: #6b7280;
+    border: 1px solid var(--primary-foreground);
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    transition: background 0.15s, color 0.15s;
+
+    &.active {
+        background: #e9ecef;
+        color: var(--primary);
+    }
+
+    &:disabled {
+        color: #9ca3af;
+        cursor: not-allowed;
+    }
+
+    svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    &:hover:not(:disabled) {
+        background: var(--primary-foreground);
+        color: var(--primary);
+    }
 }
 
 .deployButton {
-  background: #7c3aed;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  padding: 8px 28px;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s;
-  
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
-  
-  &:hover:not(:disabled) {
-    background: #6d28d9;
-  }
+    background: #7c3aed;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 28px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+
+    &:disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
+    }
+
+    &:hover:not(:disabled) {
+        background: #6d28d9;
+    }
 }
 
 .actionButtonGroup {
-  display: flex;
-  gap: 12px;
-  align-items: center;
+    display: flex;
+    gap: 12px;
+    align-items: center;
 }
 
 .downloadButton {
-  background: #059669;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  padding: 8px 20px;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s;
-  display: flex;
-  align-items: center;
-  
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
-  
-  &:hover:not(:disabled) {
-    background: #047857;
-  }
+    background: #059669;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 20px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+    display: flex;
+    align-items: center;
+
+    &:disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
+    }
+
+    &:hover:not(:disabled) {
+        background: #047857;
+    }
 }

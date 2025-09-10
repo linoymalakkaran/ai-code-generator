@@ -8,7 +8,7 @@ import styles from "./App.module.scss";
 
 const App: React.FC = () => {
   return (
-    <div className={`${styles.container} dark bg-background`}>
+    <div className={`${styles.container} bg-background`}>
       {/* <Header /> */}
       <div className={styles.contentContainer}>
         <Routes>
