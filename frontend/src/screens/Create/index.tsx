@@ -11,6 +11,10 @@ import {
   Eye,
   Download,
   ArrowUp,
+  FileText,
+  Image as ImageIcon,
+  Paperclip,
+  X,
 } from "lucide-react";
 import { MessageType, Sender } from "../../types/messages";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -31,6 +35,22 @@ const DEVICE_SPECS = {
   desktop: { width: "100%", height: "100%" },
 };
 
+// Generate UUID v4
+const generateUUID = (): string => {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+};
+
+interface AttachedFile {
+  id: string;
+  file: File;
+  type: 'image' | 'document';
+  preview?: string;
+}
+
 const Create = () => {
   const [inputValue, setInputValue] = useState("");
   const [sidebarWidth, setSidebarWidth] = useState(400);
@@ -42,8 +62,10 @@ const Create = () => {
   const [isUpdateInProgress, setIsUpdateInProgress] = useState(false);
   const [initCompleted, setInitCompleted] = useState(false);
   const [sandboxExists, setSandboxExists] = useState(false);
+  const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
   const chatHistoryRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const hasConnectedRef = useRef(false);
   const processedMessageIds = useRef<Set<string>>(new Set());
   const location = useLocation();
@@ -577,10 +599,81 @@ const Create = () => {
     };
   }, [isResizing]);
 
-  const handleSendMessage = () => {
-    if (inputValue.trim()) {
-      send(MessageType.USER, { text: inputValue });
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (files) {
+      Array.from(files).forEach((file) => {
+        const id = generateUUID();
+        const isImage = file.type.startsWith('image/');
+        
+        const attachedFile: AttachedFile = {
+          id,
+          file,
+          type: isImage ? 'image' : 'document'
+        };
+
+        // Create preview for images
+        if (isImage) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            setAttachedFiles(prev => prev.map(f => 
+              f.id === id ? { ...f, preview: e.target?.result as string } : f
+            ));
+          };
+          reader.readAsDataURL(file);
+        }
+
+        setAttachedFiles(prev => [...prev, attachedFile]);
+      });
+    }
+    
+    // Reset the input so the same file can be selected again
+    if (event.target) {
+      event.target.value = '';
+    }
+  };
+
+  const removeFile = (id: string) => {
+    setAttachedFiles(prev => prev.filter(f => f.id !== id));
+  };
+
+  const convertFilesToBase64 = async (files: AttachedFile[]): Promise<any[]> => {
+    const promises = files.map(attachedFile => {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const base64String = reader.result as string;
+          // Remove the data:mime/type;base64, prefix
+          const base64Data = base64String.split(',')[1];
+          
+          resolve({
+            name: attachedFile.file.name,
+            type: attachedFile.file.type,
+            size: attachedFile.file.size,
+            data: base64Data
+          });
+        };
+        reader.readAsDataURL(attachedFile.file);
+      });
+    });
+    
+    return Promise.all(promises);
+  };
+
+  const handleSendMessage = async () => {
+    if (inputValue.trim() || attachedFiles.length > 0) {
+      // Convert attached files to base64
+      const base64Files = await convertFilesToBase64(attachedFiles);
+      
+      // Send message with attached files
+      send(MessageType.USER, { 
+        text: inputValue,
+        attached_files: base64Files
+      });
+      
       setInputValue("");
+      setAttachedFiles([]);
+      
       setMessages((prev) => [
         ...prev,
         {
@@ -589,6 +682,7 @@ const Create = () => {
           data: {
             text: inputValue,
             sender: Sender.USER,
+            attachedFiles: base64Files,
           },
           session_id: sessionId,
         },
@@ -641,8 +735,14 @@ const Create = () => {
       location.state.initialPrompt &&
       !initialPromptSent.current
     ) {
+      // Prepare message data with optional attached files
+      const messageData: any = { text: location.state.initialPrompt };
+      if (location.state.attachedFiles && location.state.attachedFiles.length > 0) {
+        messageData.attachedFiles = location.state.attachedFiles;
+      }
+
       // Send as user message (so it appears in chat)
-      send(MessageType.USER, { text: location.state.initialPrompt });
+      send(MessageType.USER, messageData);
       setMessages((prev) => [
         ...prev,
         {
@@ -651,6 +751,7 @@ const Create = () => {
           data: {
             text: location.state.initialPrompt,
             sender: Sender.USER,
+            attachedFiles: location.state.attachedFiles || [],
           },
           session_id: sessionId,
         },
@@ -735,6 +836,50 @@ const Create = () => {
                   >
                     {String(msg.data.text || "")}
                   </p>
+                  {msg.data.attachedFiles && msg.data.attachedFiles.length > 0 && (
+                    <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                      {msg.data.attachedFiles.map((file: any, fileIndex: number) => (
+                        <div
+                          key={fileIndex}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            padding: "8px",
+                            backgroundColor: msg.data.sender === Sender.USER ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)",
+                            borderRadius: "4px",
+                            fontSize: "12px",
+                          }}
+                        >
+                          {file.type.startsWith("image/") ? (
+                            <>
+                              <ImageIcon size={16} />
+                              <span>{file.name}</span>
+                              <img
+                                src={`data:${file.type};base64,${file.data}`}
+                                alt={file.name}
+                                style={{
+                                  maxWidth: "100px",
+                                  maxHeight: "100px",
+                                  objectFit: "cover",
+                                  borderRadius: "4px",
+                                  marginLeft: "auto",
+                                }}
+                              />
+                            </>
+                          ) : (
+                            <>
+                              <FileText size={16} />
+                              <span>{file.name}</span>
+                              <span style={{ marginLeft: "auto", opacity: 0.7 }}>
+                                {(file.size / 1024).toFixed(1)} KB
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {msg.data.isStreaming && (
                     <TypingIndicator>
                       <TypingDot />
@@ -748,21 +893,108 @@ const Create = () => {
         </ChatHistory>
 
         <ChatInputContainer>
-          <Textarea
-          className="h-24"
-            placeholder="Ask ADP0 to edit or create"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
-            disabled={!isConnected || !iframeReady}
-          />
-          <Button
-            className="absolute right-4 bottom-4 rounded-full w-10 h-10 shadow-md hover:shadow-lg"
-            onClick={handleSendMessage}
-            disabled={!isConnected || !iframeReady || !inputValue.trim()}
-          >
-            <ArrowUp />
-          </Button>
+          {/* Attached Files Preview */}
+          {attachedFiles.length > 0 && (
+            <div style={{ 
+              padding: "8px", 
+              borderBottom: "1px solid #e2e8f0",
+              maxHeight: "150px",
+              overflowY: "auto"
+            }}>
+              {attachedFiles.map(file => (
+                <div
+                  key={file.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    padding: "4px 8px",
+                    backgroundColor: "#f8fafc",
+                    borderRadius: "4px",
+                    marginBottom: "4px",
+                    fontSize: "12px",
+                  }}
+                >
+                  {file.type === 'image' ? (
+                    <>
+                      <ImageIcon size={16} />
+                      <span>{file.file.name}</span>
+                      {file.preview && (
+                        <img
+                          src={file.preview}
+                          alt={file.file.name}
+                          style={{
+                            width: "32px",
+                            height: "32px",
+                            objectFit: "cover",
+                            borderRadius: "4px",
+                            marginLeft: "auto",
+                          }}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <FileText size={16} />
+                      <span>{file.file.name}</span>
+                      <span style={{ marginLeft: "auto", opacity: 0.7 }}>
+                        {(file.file.size / 1024).toFixed(1)} KB
+                      </span>
+                    </>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removeFile(file.id)}
+                    style={{ padding: "2px", height: "auto", minHeight: "auto" }}
+                  >
+                    <X size={12} />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+          
+          <div style={{ position: "relative" }}>
+            <Textarea
+              className="h-24"
+              placeholder="Ask ADP0 to edit or create"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), handleSendMessage())}
+              disabled={!isConnected || !iframeReady}
+              style={{ paddingRight: "80px" }}
+            />
+            
+            {/* File input */}
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileSelect}
+              multiple
+              accept="image/*,.pdf,.doc,.docx,.txt"
+              style={{ display: "none" }}
+            />
+            
+            {/* Attachment button */}
+            <Button
+              variant="ghost"
+              className="absolute right-14 bottom-4 rounded-full w-10 h-10 shadow-md hover:shadow-lg"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={!isConnected || !iframeReady}
+            >
+              <Paperclip size={16} />
+            </Button>
+            
+            {/* Send button */}
+            <Button
+              className="absolute right-2 bottom-4 rounded-full w-10 h-10 shadow-md hover:shadow-lg"
+              onClick={handleSendMessage}
+              disabled={!isConnected || !iframeReady || (!inputValue.trim() && attachedFiles.length === 0)}
+            >
+              <ArrowUp />
+            </Button>
+          </div>
         </ChatInputContainer>
       </Sidebar>
 

@@ -22,11 +22,15 @@ from .globals import DO_NOT_USE_DIRECTLY_UNLESS_YOU_KNOW_WHAT_YOURE_DOING_RUNTIM
 class TypeBuilder(_TypeBuilder):
     def __init__(self):
         super().__init__(classes=set(
-          ["CodeChanges","File","Message",]
+          ["AttachedFile","CodeChanges","File","Message",]
         ), enums=set(
           []
         ), runtime=DO_NOT_USE_DIRECTLY_UNLESS_YOU_KNOW_WHAT_YOURE_DOING_RUNTIME)
 
+
+    @property
+    def AttachedFile(self) -> "AttachedFileAst":
+        return AttachedFileAst(self)
 
     @property
     def CodeChanges(self) -> "CodeChangesAst":
@@ -43,6 +47,56 @@ class TypeBuilder(_TypeBuilder):
 
 
 
+
+class AttachedFileAst:
+    def __init__(self, tb: _TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("AttachedFile")
+        self._properties: typing.Set[str] = set([ "name",  "type",  "size",  "data", ])
+        self._props = AttachedFileProperties(self._bldr, self._properties)
+
+    def type(self) -> FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "AttachedFileProperties":
+        return self._props
+
+
+class AttachedFileViewer(AttachedFileAst):
+    def __init__(self, tb: _TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, ClassPropertyViewer]]:
+        return [(name, ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+
+
+
+class AttachedFileProperties:
+    def __init__(self, bldr: ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties
+
+    
+
+    @property
+    def name(self) -> ClassPropertyViewer:
+        return ClassPropertyViewer(self.__bldr.property("name"))
+
+    @property
+    def type(self) -> ClassPropertyViewer:
+        return ClassPropertyViewer(self.__bldr.property("type"))
+
+    @property
+    def size(self) -> ClassPropertyViewer:
+        return ClassPropertyViewer(self.__bldr.property("size"))
+
+    @property
+    def data(self) -> ClassPropertyViewer:
+        return ClassPropertyViewer(self.__bldr.property("data"))
+
+    
 
 class CodeChangesAst:
     def __init__(self, tb: _TypeBuilder):

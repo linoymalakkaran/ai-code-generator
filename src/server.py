@@ -202,7 +202,7 @@ class Agent:
                 for msg in self.history
             ]
 
-    async def send_feedback(self, *, session_id: str, feedback: str):
+    async def send_feedback(self, *, session_id: str, feedback: str, attached_files: list = None):
         """Enhanced AI response handler with guaranteed code writing"""
         yield Message.new(MessageType.UPDATE_IN_PROGRESS, {}).to_dict()
 
@@ -226,7 +226,7 @@ class Agent:
             streaming_success = False
             
             try:
-                stream = self.model_client.stream.EditCode(history, feedback, code_files, package_json)
+                stream = self.model_client.stream.EditCode(history, feedback, code_files, package_json, attached_files or [])
                 
                 # Streaming control variables
                 max_empty_partials = 30  # Reduced limit
@@ -313,7 +313,7 @@ class Agent:
             if not new_code_map or not streaming_success:
                 print("🔄 Falling back to direct API call...")
                 try:
-                    direct_result = self.model_client.EditCode(history, feedback, code_files, package_json)
+                    direct_result = self.model_client.EditCode(history, feedback, code_files, package_json, attached_files or [])
                     
                     # Handle plan from direct result
                     if hasattr(direct_result, 'plan') and direct_result.plan and not sent_plan:
@@ -666,11 +666,16 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
                     case MessageType.USER.value:
                         print(f"👤 Processing USER message for session: {session_id}")
                         
+                        # Extract text and attached files
+                        user_text = msg["data"]["text"]
+                        attached_files = msg["data"].get("attachedFiles", [])
+                        
                         # Broadcast user message to other tabs immediately
                         await manager.broadcast_to_session({
                             "type": "user_message_sync",
                             "data": {
-                                "text": msg["data"]["text"],
+                                "text": user_text,
+                                "attachedFiles": attached_files,
                                 "timestamp": time.time(),
                                 "from_connection": connection_id
                             }
@@ -678,7 +683,8 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
                         
                         async for response in agent.send_feedback(
                             session_id=session_id,
-                            feedback=msg["data"]["text"],
+                            feedback=user_text,
+                            attached_files=attached_files,
                         ):
                             print(f"📤 Sending response to session {session_id}: {response}")
                             success = await manager.send_message(response, session_id)

@@ -15,6 +15,13 @@ class Message {
   content string @description("The content of the message")
 }
 
+class AttachedFile {
+  name string @description("The name of the attached file")
+  type string @description("The MIME type of the file")
+  size int @description("The size of the file in bytes")
+  data string @description("Base64 encoded file data")
+}
+
 client<llm> AnthropicClient {
   provider anthropic
   options {
@@ -39,7 +46,7 @@ client<llm> GoogleClient {
   }
 }
 
-function EditCode(history: Message[], feedback: string, code_files: File[], package_json: string) -> CodeChanges {
+function EditCode(history: Message[], feedback: string, code_files: File[], package_json: string, attached_files: AttachedFile[]) -> CodeChanges {
   client GoogleClient
   prompt #"
 {{ _.role("user") }}
@@ -142,6 +149,24 @@ System: {{ msg.content }}
 {{ _.role("user") }}
 Given the following feedback: "{{ feedback }}"
 
+{% if attached_files|length > 0 %}
+The user has attached the following files:
+{% for file in attached_files %}
+<attached_file>
+Name: {{ file.name }}
+Type: {{ file.type }}
+Size: {{ file.size }} bytes
+{% if "image/" in file.type %}
+Image data: {{ file.data }}
+{% else %}
+Data: {{ file.data|truncate(500) }}...
+{% endif %}
+</attached_file>
+{% endfor %}
+
+Please consider these attached files when implementing the requested changes. For images, you can analyze their content and use them as references for styling, layout, or functionality.
+{% endif %}
+
 Edit my code based on the feedback to produce the desired feature or changes. Focus on the specific feedback, and don't make changes to existing code that are not relevant to the feedback.
 
 Make sure you use the dependencies in the package.json to create the code changes, nothing else.
@@ -204,5 +229,6 @@ test TestEditCode {
     ]
     package_json "{\"dependencies\": {\"react\": \"^18.2.0\", \"react-dom\": \"^18.2.0\"}}"
     feedback "Build a dashboard with a table and a chart"
+    attached_files []
   }
 }

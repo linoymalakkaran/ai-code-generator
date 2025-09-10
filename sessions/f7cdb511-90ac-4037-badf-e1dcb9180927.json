@@ -1,0 +1,12 @@
+{
+  "session_id": "f7cdb511-90ac-4037-badf-e1dcb9180927",
+  "created_at": "2025-09-10T07:53:30.293601",
+  "last_accessed": "2025-09-10T07:53:30.293618",
+  "container_data": {
+    "url": "http://localhost:22153",
+    "sandbox_id": "eb28550c-88c1-454c-ba99-f738e66dfdad",
+    "port": 22153
+  },
+  "chat_history": [],
+  "status": "active"
+}

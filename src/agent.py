@@ -106,7 +106,7 @@ class Agent:
             for msg in self.history
         ]
 
-    async def send_feedback(self, *, session_id: str, feedback: str):
+    async def send_feedback(self, *, session_id: str, feedback: str, attached_files: list = None):
         yield Message.new(MessageType.UPDATE_IN_PROGRESS, {}).to_dict()
 
         code_map, package_json = await self.load_code(session_id=session_id)
@@ -115,9 +115,37 @@ class Agent:
         for path, content in code_map.items():
             code_files.append({"path": path, "content": str(content)})
 
+        # Process attached files if provided
+        processed_feedback = feedback
+        baml_attached_files = []
+        if attached_files:
+            file_descriptions = []
+            for file_info in attached_files:
+                file_name = file_info.get("name", "unknown")
+                file_type = file_info.get("type", "unknown")
+                file_size = file_info.get("size", 0)
+                file_data = file_info.get("data", "")
+                
+                # Add to BAML attached files
+                baml_attached_files.append({
+                    "name": file_name,
+                    "type": file_type,
+                    "size": file_size,
+                    "data": file_data
+                })
+                
+                if file_type.startswith("image/"):
+                    file_descriptions.append(f"Image file: {file_name} ({file_type})")
+                else:
+                    file_descriptions.append(f"File: {file_name} ({file_type}, {file_size} bytes)")
+            
+            if file_descriptions:
+                processed_feedback += "\n\nAttached files:\n" + "\n".join(file_descriptions)
+                processed_feedback += "\nPlease consider these files when implementing the requested changes."
+
         history = self.get_history()
         stream = self.model_client.stream.EditCode(
-            history, feedback, code_files, package_json
+            history, processed_feedback, code_files, package_json, baml_attached_files
         )
         sent_plan = False
 
@@ -180,10 +208,12 @@ async def process_message(msg_json: str):
     match msg.get("type"):
         case MessageType.USER.value:
             session_id = msg["data"]["session_id"]
+            attached_files = msg["data"].get("attached_files", [])
 
             return agent.send_feedback(
                 session_id=session_id,
                 feedback=msg["data"]["text"],
+                attached_files=attached_files,
             )
         case MessageType.INIT.value:
             session_id = msg["data"]["session_id"]

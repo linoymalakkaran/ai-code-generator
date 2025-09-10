@@ -37,6 +37,12 @@ class StreamState(BaseModel, Generic[T]):
     state: Literal["Pending", "Incomplete", "Complete"]
 
 
+class AttachedFile(BaseModel):
+    name: Optional[str] = None
+    type: Optional[str] = None
+    size: Optional[int] = None
+    data: Optional[str] = None
+
 class CodeChanges(BaseModel):
     plan: StreamState[Optional[str]]
     files: List["types.File"]

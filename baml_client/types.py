@@ -41,6 +41,12 @@ def all_succeeded(checks: Dict[CheckName, Check]) -> bool:
 
 
 
+class AttachedFile(BaseModel):
+    name: str
+    type: str
+    size: int
+    data: str
+
 class CodeChanges(BaseModel):
     plan: str
     files: List["File"]

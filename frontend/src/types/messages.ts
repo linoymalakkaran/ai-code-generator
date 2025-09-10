@@ -18,9 +18,18 @@ export enum Sender {
   USER = "user",
 }
 
+export interface AttachedFile {
+  name: string;
+  type: string;
+  size: number;
+  data: string; // base64 encoded file data
+}
+
 export interface Message {
   type: MessageType;
-  data: Record<string, any>;
+  data: Record<string, any> & {
+    attachedFiles?: AttachedFile[];
+  };
   id?: string;
   timestamp?: number;
   session_id?: string;

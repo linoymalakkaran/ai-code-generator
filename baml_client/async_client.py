@@ -97,7 +97,7 @@ class BamlAsyncClient:
     
     async def EditCode(
         self,
-        history: List[_baml.types.Message],feedback: str,code_files: List[_baml.types.File],package_json: str,
+        history: List[_baml.types.Message],feedback: str,code_files: List[_baml.types.File],package_json: str,attached_files: List[_baml.types.AttachedFile],
         baml_options: _baml.BamlCallOptions = {},
     ) -> _baml.types.CodeChanges:
       options: _baml.BamlCallOptions = {**self.__baml_options, **(baml_options or {})}
@@ -114,7 +114,7 @@ class BamlAsyncClient:
       raw = await self.__runtime.call_function(
         "EditCode",
         {
-          "history": history,"feedback": feedback,"code_files": code_files,"package_json": package_json,
+          "history": history,"feedback": feedback,"code_files": code_files,"package_json": package_json,"attached_files": attached_files,
         },
         self.__ctx_manager.clone_context(),
         tb,
@@ -138,7 +138,7 @@ class BamlStreamClient:
     
     def EditCode(
         self,
-        history: List[_baml.types.Message],feedback: str,code_files: List[_baml.types.File],package_json: str,
+        history: List[_baml.types.Message],feedback: str,code_files: List[_baml.types.File],package_json: str,attached_files: List[_baml.types.AttachedFile],
         baml_options: _baml.BamlCallOptions = {},
     ) -> baml_py.BamlStream[_baml.partial_types.CodeChanges, _baml.types.CodeChanges]:
       options: _baml.BamlCallOptions = {**self.__baml_options, **(baml_options or {})}
@@ -158,6 +158,7 @@ class BamlStreamClient:
           "feedback": feedback,
           "code_files": code_files,
           "package_json": package_json,
+          "attached_files": attached_files,
         },
         None,
         self.__ctx_manager.get(),

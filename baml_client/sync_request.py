@@ -32,7 +32,7 @@ class HttpRequest:
     
     def EditCode(
         self,
-        history: List[_baml.types.Message],feedback: str,code_files: List[_baml.types.File],package_json: str,
+        history: List[_baml.types.Message],feedback: str,code_files: List[_baml.types.File],package_json: str,attached_files: List[_baml.types.AttachedFile],
         baml_options: _baml.BamlCallOptionsModApi = {},
     ) -> baml_py.HTTPRequest:
       __tb__ = baml_options.get("tb", None)
@@ -46,7 +46,7 @@ class HttpRequest:
       return self.__runtime.build_request_sync(
         "EditCode",
         {
-          "history": history,"feedback": feedback,"code_files": code_files,"package_json": package_json,
+          "history": history,"feedback": feedback,"code_files": code_files,"package_json": package_json,"attached_files": attached_files,
         },
         self.__ctx_manager.get(),
         tb,
@@ -68,7 +68,7 @@ class HttpStreamRequest:
     
     def EditCode(
         self,
-        history: List[_baml.types.Message],feedback: str,code_files: List[_baml.types.File],package_json: str,
+        history: List[_baml.types.Message],feedback: str,code_files: List[_baml.types.File],package_json: str,attached_files: List[_baml.types.AttachedFile],
         baml_options: _baml.BamlCallOptionsModApi = {},
     ) -> baml_py.HTTPRequest:
       __tb__ = baml_options.get("tb", None)
@@ -82,7 +82,7 @@ class HttpStreamRequest:
       return self.__runtime.build_request_sync(
         "EditCode",
         {
-          "history": history,"feedback": feedback,"code_files": code_files,"package_json": package_json,
+          "history": history,"feedback": feedback,"code_files": code_files,"package_json": package_json,"attached_files": attached_files,
         },
         self.__ctx_manager.get(),
         tb,
