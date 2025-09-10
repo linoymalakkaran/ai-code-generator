@@ -10,12 +10,12 @@ import { MenuIcon, ServerIcon } from "lucide-react";
 import { DropdownMenu } from "./ui/dropdown-menu";
 import { DropdownMenuGroup } from "@radix-ui/react-dropdown-menu";
 import { DropdownMenuItem } from "@radix-ui/react-dropdown-menu";
-import styled from "styled-components";
+import styles from "./header.module.scss";
 
 const Header = () => {
   return (
-    <Container>
-      <BreadcrumbsWrapper>
+    <header className={styles.container}>
+      <div className={styles.breadcrumbsWrapper}>
         <BreadcrumbList>
           <Breadcrumb>
             <BreadcrumbItem>
@@ -23,8 +23,8 @@ const Header = () => {
             </BreadcrumbItem>
           </Breadcrumb>
         </BreadcrumbList>
-      </BreadcrumbsWrapper>
-      <Navigation>
+      </div>
+      <div className={styles.navigation}>
         <DropdownMenu>
           <DropdownMenuTrigger>
             <MenuIcon />
@@ -38,38 +38,9 @@ const Header = () => {
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-      </Navigation>
-    </Container>
+      </div>
+    </header>
   );
 };
 
 export default Header;
-
-const Container = styled.header`
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 20px 4px 20px;
-  gap: 24px;
-  width: 100%;
-  flex-shrink: 0;
-`;
-
-const BreadcrumbsWrapper = styled.div`
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  padding: 0px;
-  gap: 10px;
-`;
-
-const Navigation = styled.div`
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-end;
-  align-items: center;
-  padding: 0px;
-  gap: 20px;
-  margin-bottom: 10px;
-`;

@@ -1,0 +1,32 @@
+// NavbarItem SCSS Module
+.styledLink {
+  font-size: 14px;
+  font-weight: 500;
+  color: #6b7280;
+  text-decoration: none;
+  cursor: pointer;
+  
+  &:hover {
+    text-decoration: none;
+  }
+  
+  &.isActive {
+    color: #1f2937;
+  }
+  
+  &::after {
+    content: "";
+    display: block;
+    width: 50%;
+    height: 2px;
+    margin: 0 auto;
+    opacity: 0;
+    margin-top: 12px;
+    background-color: #6b7280;
+    border-radius: 2px;
+  }
+  
+  &.isActive::after {
+    opacity: 1;
+  }
+}

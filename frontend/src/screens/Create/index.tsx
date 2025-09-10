@@ -21,13 +21,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { APP_CONFIG } from "../../config/app";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import type { Message } from "../../types/messages";
-import styled from "styled-components";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useMessageBus } from "../../hooks/useMessageBus";
 import { CodeViewer } from "@/components/CodeViewer";
 import { Textarea } from "@/components/ui/textarea";
+import styles from "./CreateScreen.module.scss";
 
 const DEVICE_SPECS = {
   mobile: { width: 390, height: 844 },
@@ -768,37 +767,37 @@ const Create = () => {
   ]);
 
   const LoadingState = () => (
-    <IframeErrorContainer>
-      <SpinningIcon>
+    <div className={styles.iframeErrorContainer}>
+      <div className={styles.spinningIcon}>
         <Loader2 size={64} />
-      </SpinningIcon>
-      <AnimatedText style={{ marginTop: "24px" }}>
+      </div>
+      <div className={styles.animatedText} style={{ marginTop: "24px" }}>
         Connecting to Workspace...
-      </AnimatedText>
+      </div>
       <p style={{ marginTop: "12px", textAlign: "center" }}>
         Please wait while we setup your workspace and load the website.
       </p>
-    </IframeErrorContainer>
+    </div>
   );
 
   const UpdateInProgressState = () => (
-    <IframeErrorContainer>
-      <SpinningIcon>
+    <div className={styles.iframeErrorContainer}>
+      <div className={styles.spinningIcon}>
         <Loader2 size={64} />
-      </SpinningIcon>
-      <AnimatedText style={{ marginTop: "24px" }}>
+      </div>
+      <div className={styles.animatedText} style={{ marginTop: "24px" }}>
         Updating Workspace...
-      </AnimatedText>
+      </div>
       <p style={{ marginTop: "12px", textAlign: "center" }}>
         Please wait while we apply your changes to the website.
       </p>
-    </IframeErrorContainer>
+    </div>
   );
 
   return (
-    <PageContainer>
-      <Sidebar style={{ width: `${sidebarWidth}px` }}>
-        <AppHeader className="pb-4 px-0 border-b border-border">
+    <div className={styles.pageContainer}>
+      <div className={styles.sidebar} style={{ width: `${sidebarWidth}px` }}>
+        <div className={`${styles.appHeader} pb-4 px-0 border-b border-border`}>
           <div className="flex flex-row items-center gap-2">
             <img src="src/assets/logo-without-text.png" width='40' />
             <div>
@@ -806,9 +805,9 @@ const Create = () => {
               <p className="text-xs opacity-70">Previewing last saved version</p>
             </div>
           </div>
-        </AppHeader>
+        </div>
 
-        <ChatHistory ref={chatHistoryRef}>
+        <div className={styles.chatHistory} ref={chatHistoryRef}>
           {messages
             .filter(
               (msg) =>
@@ -818,13 +817,12 @@ const Create = () => {
             )
             .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0))
             .map((msg, index) => (
-              <MessageContainer
+              <div
                 key={msg.id || `msg-${index}-${msg.timestamp || Date.now()}`}
-                isUser={msg.data.sender === Sender.USER}
+                className={`${styles.messageContainer} ${msg.data.sender === Sender.USER ? styles.isUser : styles.isBot}`}
               >
-                <MessageBubble
-                  isUser={msg.data.sender === Sender.USER}
-                  className="border w-full bg-muted-foreground/10 rounded-md text-sm text-muted-foreground"
+                <div
+                  className={`${styles.messageBubble} border w-full bg-muted-foreground/10 rounded-md text-sm text-muted-foreground`}
                 >
                   <p
                     style={{
@@ -881,18 +879,18 @@ const Create = () => {
                     </div>
                   )}
                   {msg.data.isStreaming && (
-                    <TypingIndicator>
-                      <TypingDot />
-                      <TypingDot />
-                      <TypingDot />
-                    </TypingIndicator>
+                    <div className={styles.typingIndicator}>
+                      <div className={styles.typingDot} />
+                      <div className={styles.typingDot} />
+                      <div className={styles.typingDot} />
+                    </div>
                   )}
-                </MessageBubble>
-              </MessageContainer>
+                </div>
+              </div>
             ))}
-        </ChatHistory>
+        </div>
 
-        <ChatInputContainer>
+        <div className={styles.chatInputContainer}>
           {/* Attached Files Preview */}
           {attachedFiles.length > 0 && (
             <div style={{ 
@@ -995,23 +993,23 @@ const Create = () => {
               <ArrowUp />
             </Button>
           </div>
-        </ChatInputContainer>
-      </Sidebar>
+        </div>
+      </div>
 
-      <ResizeHandle onMouseDown={() => setIsResizing(true)} />
+      <div className={styles.resizeHandle} onMouseDown={() => setIsResizing(true)} />
 
-      <MainContent hasIframe={!!iframeUrl} className="bg-card">
+      <div className={`${styles.mainContent} ${!!iframeUrl ? styles.hasIframe : ''} bg-card`}>
         {isConnected ? (
-          <IframeContainer>
-            <UrlBarContainer>
-              <IconButton
+          <div className={styles.iframeContainer}>
+            <div className={styles.urlBarContainer}>
+              <button className={styles.iconButton}
                 style={{ cursor: iframeUrl ? "pointer" : "not-allowed" }}
                 onClick={iframeUrl ? refreshIframe : undefined}
                 title="Refresh"
               >
                 <RotateCcw size={16} />
-              </IconButton>
-              <UrlInput value={iframeUrl || ""} readOnly />
+              </button>
+              <input className={styles.urlInput} value={iframeUrl || ""} readOnly />
               <a
                 href={iframeUrl || undefined}
                 target="_blank"
@@ -1025,21 +1023,21 @@ const Create = () => {
               >
                 <ExternalLink size={16} />
               </a>
-            </UrlBarContainer>
-            <IframeArea>
+            </div>
+            <div className={styles.iframeArea}>
               {currentView === "code" ? (
                 isLoadingCode ? (
-                  <IframeErrorContainer>
-                    <SpinningIcon>
+                  <div className={styles.iframeErrorContainer}>
+                    <div className={styles.spinningIcon}>
                       <Loader2 size={64} />
-                    </SpinningIcon>
-                    <AnimatedText style={{ marginTop: "24px" }}>
+                    </div>
+                    <div className={styles.animatedText} style={{ marginTop: "24px" }}>
                       Loading project files...
-                    </AnimatedText>
+                    </div>
                     <p style={{ marginTop: "12px", textAlign: "center" }}>
                       Please wait while we fetch your project files and folders.
                     </p>
-                  </IframeErrorContainer>
+                  </div>
                 ) : (
                   <CodeViewer
                     files={projectFiles}
@@ -1070,34 +1068,33 @@ const Create = () => {
               ) : (
                 <>
                   {iframeError ? (
-                    <IframeErrorContainer>
+                    <div className={styles.iframeErrorContainer}>
                       <Heart size={64} />
-                      <ErrorTitle style={{ marginTop: "24px" }}>
+                      <div className={styles.errorTitle} style={{ marginTop: "24px" }}>
                         Failed to load website
-                      </ErrorTitle>
-                      <ErrorText style={{ marginTop: "12px", textAlign: "center" }}>
+                      </div>
+                      <div className={styles.errorText} style={{ marginTop: "12px", textAlign: "center" }}>
                         {iframeUrl} took too long to load or failed to respond.
-                      </ErrorText>
-                      <ErrorText style={{ marginTop: "8px", textAlign: "center" }}>
+                      </div>
+                      <div className={styles.errorText} style={{ marginTop: "8px", textAlign: "center" }}>
                         This could be due to network issues or the website being
                         temporarily unavailable.
-                      </ErrorText>
-                    </IframeErrorContainer>
+                      </div>
+                    </div>
                   ) : !iframeUrl ? (
-                    <IframeOverlay>
+                    <div className={styles.iframeOverlay}>
                       <LoadingState />
-                    </IframeOverlay>
+                    </div>
                   ) : !iframeReady || isUpdateInProgress || !initCompleted ? (
                     <>
-                      <IframeResponsiveWrapper>
-                        <WebsiteIframe
+                      <div className={styles.iframeResponsiveWrapper}>
+                        <iframe className={`${styles.websiteIframe} ${isResizing ? styles.isResizing : ''}`}
                           ref={iframeRef}
                           src={iframeUrl}
                           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
                           allow="fullscreen"
                           referrerPolicy="no-referrer"
                           loading="lazy"
-                          isResizing={isResizing}
                           onLoad={handleIframeLoad}
                           onError={handleIframeError}
                           style={{
@@ -1126,25 +1123,24 @@ const Create = () => {
                             boxSizing: "border-box",
                           }}
                         />
-                      </IframeResponsiveWrapper>
-                      <IframeOverlay>
+                      </div>
+                      <div className={styles.iframeOverlay}>
                         {isUpdateInProgress || (!iframeReady && !initCompleted) ? (
                           <UpdateInProgressState />
                         ) : (
                           <LoadingState />
                         )}
-                      </IframeOverlay>
+                      </div>
                     </>
                   ) : (
-                    <IframeResponsiveWrapper>
-                      <WebsiteIframe
+                    <div className={styles.iframeResponsiveWrapper}>
+                      <iframe className={`${styles.websiteIframe} ${isResizing ? styles.isResizing : ''}`}
                         ref={iframeRef}
                         src={iframeUrl}
                         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
                         allow="fullscreen"
                         referrerPolicy="no-referrer"
                         loading="lazy"
-                        isResizing={isResizing}
                         onLoad={handleIframeLoad}
                         onError={handleIframeError}
                         style={{
@@ -1171,15 +1167,14 @@ const Create = () => {
                           boxSizing: "border-box",
                         }}
                       />
-                    </IframeResponsiveWrapper>
+                    </div>
                   )}
                 </>
               )}
-            </IframeArea>
-            <BottomBar>
-              <ToggleGroup>
-                <ToggleButton
-                  active={currentView === "preview"}
+            </div>
+            <div className={styles.bottomBar}>
+              <div className={styles.toggleGroup}>
+                <button className={`${styles.toggleButton} ${currentView === "preview" ? styles.active : ''}`}
                   disabled={
                     !iframeUrl ||
                     !iframeReady ||
@@ -1190,9 +1185,8 @@ const Create = () => {
                 >
                   <Eye size={16} style={{ marginRight: '6px' }} />
                   Preview
-                </ToggleButton>
-                <ToggleButton
-                  active={currentView === "code"}
+                </button>
+                <button className={`${styles.toggleButton} ${currentView === "code" ? styles.active : ''}`}
                   disabled={
                     !iframeUrl ||
                     !iframeReady ||
@@ -1208,11 +1202,10 @@ const Create = () => {
                     <Code size={16} style={{ marginRight: '6px' }} />
                   )}
                   Code
-                </ToggleButton>
-              </ToggleGroup>
-              <DeviceGroup>
-                <DeviceButton
-                  active={selectedDevice === "mobile"}
+                </button>
+              </div>
+              <div className={styles.deviceGroup}>
+                <button className={`${styles.deviceButton} ${selectedDevice === "mobile" ? styles.active : ''}`}
                   disabled={
                     !iframeUrl ||
                     !iframeReady ||
@@ -1222,9 +1215,8 @@ const Create = () => {
                   onClick={() => setSelectedDevice("mobile")}
                 >
                   <PhoneIcon />
-                </DeviceButton>
-                <DeviceButton
-                  active={selectedDevice === "tablet"}
+                </button>
+                <button className={`${styles.deviceButton} ${selectedDevice === "tablet" ? styles.active : ''}`}
                   disabled={
                     !iframeUrl ||
                     !iframeReady ||
@@ -1234,9 +1226,8 @@ const Create = () => {
                   onClick={() => setSelectedDevice("tablet")}
                 >
                   <TabletIcon />
-                </DeviceButton>
-                <DeviceButton
-                  active={selectedDevice === "desktop"}
+                </button>
+                <button className={`${styles.deviceButton} ${selectedDevice === "desktop" ? styles.active : ''}`}
                   disabled={
                     !iframeUrl ||
                     !iframeReady ||
@@ -1246,10 +1237,10 @@ const Create = () => {
                   onClick={() => setSelectedDevice("desktop")}
                 >
                   <ComputerIcon />
-                </DeviceButton>
-              </DeviceGroup>
-              <ActionButtonGroup>
-                <DownloadButton
+                </button>
+              </div>
+              <div className={styles.actionButtonGroup}>
+                <button className={styles.downloadButton}
                   disabled={
                     !iframeUrl ||
                     !iframeReady ||
@@ -1267,8 +1258,8 @@ const Create = () => {
                     <Download size={16} style={{ marginRight: '6px' }} />
                   )}
                   {isDownloading ? 'Downloading...' : 'Download'}
-                </DownloadButton>
-                {/* <DeployButton
+                </button>
+                {/* <button className={styles.deployButton}
                   disabled={
                     !iframeUrl ||
                     !iframeReady ||
@@ -1277,444 +1268,50 @@ const Create = () => {
                   }
                 >
                   Deploy
-                </DeployButton> */}
-              </ActionButtonGroup>
-            </BottomBar>
-          </IframeContainer>
+                </button> */}
+              </div>
+            </div>
+          </div>
         ) : (
           <>
             <Heart size={64} />
-            <ConnectTitle
+            <div className={`${styles.connectTitle} text-muted-foreground`}
               style={{ marginTop: "24px" }}
-              className="text-muted-foreground"
             >
               Connect to start building
-            </ConnectTitle>
+            </div>
 
             {error && (
-              <ErrorMessage className="text-destructive">
-                <ErrorText>Error: {error}</ErrorText>
-              </ErrorMessage>
+              <div className={`${styles.errorMessage} text-destructive`}>
+                <div className={styles.errorText}>Error: {error}</div>
+              </div>
             )}
 
-            <Checklist>
-              <ChecklistItem>
+            <div className={styles.checklist}>
+              <div className={styles.checklistItem}>
                 <Play size={16} />
-                <ChecklistText>Connect to Workspace</ChecklistText>
-              </ChecklistItem>
-              <ChecklistItem>
+                <div className={styles.checklistText}>Connect to Workspace</div>
+              </div>
+              <div className={styles.checklistItem}>
                 <Play size={16} />
-                <ChecklistText>Chat with AI in the sidebar</ChecklistText>
-              </ChecklistItem>
-              <ChecklistItem>
+                <div className={styles.checklistText}>Chat with AI in the sidebar</div>
+              </div>
+              <div className={styles.checklistItem}>
                 <Play size={16} />
-                <ChecklistText>
+                <div className={styles.checklistText}>
                   Select specific elements to modify
-                </ChecklistText>
-              </ChecklistItem>
-            </Checklist>
+                </div>
+              </div>
+            </div>
           </>
         )}
-      </MainContent>
-    </PageContainer>
+      </div>
+    </div>
   );
 };
 
 export default Create;
 
-const PageContainer = styled.div`
-  display: flex;
-  flex-direction: row;
-  width: 100%;
-  height: 100%;
-`;
 
-const Sidebar = styled.div`
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  color: white;
-  gap: 24px;
-`;
 
-const MainContent = styled.div<{ hasIframe: boolean }>`
-  flex-grow: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: ${({ hasIframe }) => (hasIframe ? "stretch" : "center")};
-  justify-content: ${({ hasIframe }) => (hasIframe ? "stretch" : "center")};
-  gap: ${({ hasIframe }) => (hasIframe ? "0" : "24px")};
-`;
 
-const Checklist = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 48px;
-`;
-
-const ChecklistItem = styled.div`
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-`;
-
-const AppHeader = styled.div`
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-`;
-
-const ChatHistory = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  overflow-y: auto;
-  flex-grow: 1;
-`;
-
-const MessageContainer = styled.div<{ isUser: boolean }>`
-  display: flex;
-  flex-direction: row;
-  justify-content: ${({ isUser }) => (isUser ? "flex-end" : "flex-start")};
-`;
-
-const MessageBubble = styled.div<{ isUser: boolean }>`
-  padding: 12px;
-  border-radius: 8px;
-  max-width: 70%;
-`;
-
-const ChatInputContainer = styled.div`
-  margin-top: auto;
-  display: flex;
-  flex-direction: row;
-  gap: 8px;
-  position: relative;
-`;
-
-const ErrorMessage = styled.div`
-  border: 1px solid #f87171;
-  border-radius: 6px;
-  padding: 12px;
-  margin-top: 16px;
-`;
-
-const TypingIndicator = styled.div`
-  display: flex;
-  gap: 4px;
-  margin-top: 8px;
-  justify-content: flex-start;
-`;
-
-const TypingDot = styled.div`
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: #9ca3af;
-  animation: typing 1.4s infinite ease-in-out;
-
-  &:nth-child(1) {
-    animation-delay: -0.32s;
-  }
-
-  &:nth-child(2) {
-    animation-delay: -0.16s;
-  }
-
-  @keyframes typing {
-    0%,
-    80%,
-    100% {
-      transform: scale(0.8);
-      opacity: 0.5;
-    }
-    40% {
-      transform: scale(1);
-      opacity: 1;
-    }
-  }
-`;
-
-const ResizeHandle = styled.div`
-  width: 2px;
-  cursor: col-resize;
-  background: rgb(30, 30, 30);
-  margin: 0px 4px;
-  transition: background-color 0.2s ease;
-
-  &:hover {
-    background-color: #9ca3af;
-  }
-
-  &:active {
-    background-color: #3b82f6;
-  }
-`;
-
-const IframeContainer = styled.div`
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: auto;
-`;
-
-const IframeArea = styled.div`
-  position: relative;
-  width: 100%;
-  height: calc(100% - 56px - 40px); /* subtract bottom bar and url bar height */
-  min-height: 0;
-  padding: 0;
-  margin: 0;
-  box-sizing: border-box;
-`;
-
-const IframeResponsiveWrapper = styled.div`
-  width: 100%;
-  height: 100%;
-  overflow: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  & > iframe {
-    max-width: 100%;
-    max-height: 100%;
-  }
-`;
-
-const WebsiteIframe = styled.iframe<{ isResizing: boolean }>`
-  width: 100%;
-  height: 100%;
-  border: none;
-  pointer-events: ${({ isResizing }) => (isResizing ? "none" : "auto")};
-  display: block;
-  box-sizing: border-box;
-`;
-
-const IframeErrorContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-`;
-
-const IframeOverlay = styled.div`
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  z-index: 2;
-`;
-
-const SpinningIcon = styled.div`
-  animation: spin 1s linear infinite;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #9ca3af;
-
-  @keyframes spin {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
-`;
-
-const IconButton = styled.button`
-  background: none;
-  border: none;
-  color: #c7c7c7;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px;
-  border-radius: 4px;
-  cursor: pointer;
-
-  &:hover {
-    background-color: #f8f9fa;
-  }
-`;
-
-const AnimatedText = styled.div`
-  font-size: 18px;
-  font-weight: 500;
-  color: #374151;
-  animation: pulse 1.5s infinite;
-
-  @keyframes pulse {
-    0% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.5;
-    }
-    100% {
-      opacity: 1;
-    }
-  }
-`;
-
-const ErrorTitle = styled.div`
-  font-size: 18px;
-  font-weight: 500;
-  color: #374151;
-`;
-
-const ErrorText = styled.div`
-  font-size: 14px;
-`;
-
-const ConnectTitle = styled.div`
-  font-size: 18px;
-  font-weight: 500;
-`;
-
-const ChecklistText = styled.div`
-  font-size: 14px;
-  color: #6b7280;
-`;
-
-const UrlBarContainer = styled.div`
-  display: flex;
-  align-items: center;
-  background: rgb(30, 30, 30);
-  padding: 6px 12px;
-  gap: 8px;
-`;
-
-const UrlInput = styled.input`
-  flex: 1;
-  background: #f1f3f5;
-  border: none;
-  color: #374151;
-  border-radius: 4px;
-  padding: 4px 8px;
-  font-size: 14px;
-  outline: none;
-`;
-
-const BottomBar = styled.div`
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: rgb(30, 30, 30);
-  padding: 0 24px;
-  height: 56px;
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 3;
-`;
-
-const ToggleGroup = styled.div`
-  display: flex;
-  gap: 8px;
-  align-items: center;
-`;
-
-const ToggleButton = styled.button<{ active?: boolean }>`
-  background: ${({ active }) => (active ? "#f8f9fa" : "#e9ecef")};
-  color: ${({ active, disabled }) =>
-    disabled ? "#9ca3af" : active ? "#1f2937" : "#6b7280"};
-  display: flex;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  padding: 6px 18px;
-  font-size: 15px;
-  font-weight: 500;
-  height: 40px;
-  border-radius: 30px;
-  align-items: center;
-  cursor: ${({ disabled }) => (disabled ? "not-allowed" : "pointer")};
-  transition: background 0.15s, color 0.15s;
-  &:hover:not(:disabled) {
-    background: #e5e7eb;
-  }
-`;
-
-const DeviceGroup = styled.div`
-  display: flex;
-  gap: 8px;
-`;
-
-const DeviceButton = styled.button<{ active?: boolean }>`
-  background: ${({ active }) => (active ? "#e9ecef" : "transparent")};
-  color: ${({ active, disabled }) =>
-    disabled ? "#9ca3af" : active ? "white" : "#6b7280"};
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: ${({ disabled }) => (disabled ? "not-allowed" : "pointer")};
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  color: #fff;
-  transition: background 0.15s, color 0.15s;
-  svg {
-    width: 20px;
-    height: 20px;
-  }
-  &:hover:not(:disabled) {
-    background: #0a0a0a;
-    color: white;
-  }
-`;
-
-const DeployButton = styled.button`
-  background: #7c3aed;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  padding: 8px 28px;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: ${({ disabled }) => (disabled ? "not-allowed" : "pointer")};
-  transition: background 0.15s;
-  opacity: ${({ disabled }) => (disabled ? 0.6 : 1)};
-  &:hover:not(:disabled) {
-    background: #6d28d9;
-  }
-`;
-
-const ActionButtonGroup = styled.div`
-  display: flex;
-  gap: 12px;
-  align-items: center;
-`;
-
-const DownloadButton = styled.button`
-  background: #059669;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  padding: 8px 20px;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: ${({ disabled }) => (disabled ? "not-allowed" : "pointer")};
-  transition: background 0.15s;
-  opacity: ${({ disabled }) => (disabled ? 0.6 : 1)};
-  display: flex;
-  align-items: center;
-  &:hover:not(:disabled) {
-    background: #047857;
-  }
-`;

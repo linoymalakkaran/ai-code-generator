@@ -1,5 +1,5 @@
 import React, { forwardRef } from "react";
-import styled from "styled-components";
+import styles from "./navlink.module.scss";
 
 interface NavLinkProps {
   href: string;
@@ -28,43 +28,35 @@ const NavLink = forwardRef<HTMLAnchorElement, NavLinkProps>(
       ...(newWindow && { target: "_blank" }),
     };
 
+    const linkClassName = `${styles.navLink} ${active ? styles.active : ''} ${className || ''}`.trim();
+
     if (onClick || reload || href.startsWith("http")) {
       return (
-        <StyledOutLink
+        <a
           ref={ref}
           href={href}
-          className={className}
+          className={linkClassName}
           {...extraProps}
           onClick={onClick}
-          $active={active}
         >
           {children}
-        </StyledOutLink>
+        </a>
       );
     }
 
     return (
-      <StyledOutLink
+      <a
         ref={ref}
         href={href}
-        className={className}
+        className={linkClassName}
         {...extraProps}
-        $active={active}
       >
         {children}
-      </StyledOutLink>
+      </a>
     );
   }
 );
 
 NavLink.displayName = "NavLink";
-
-const StyledOutLink = styled.a<{ $active?: boolean }>`
-  text-decoration: none;
-  color: ${({ $active }) => ($active ? "#1f2937" : "#6b7280")};
-  &:hover {
-    color: #1f2937;
-  }
-`;
 
 export default NavLink;

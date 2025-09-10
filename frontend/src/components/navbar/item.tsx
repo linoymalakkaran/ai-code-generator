@@ -1,5 +1,5 @@
 import NavLink from "../navlink";
-import styled from "styled-components";
+import styles from "./item.module.scss";
 
 interface NavbarItemProps {
   label: string;
@@ -23,37 +23,14 @@ const NavbarItem: React.FC<NavbarItemProps> = ({
   };
 
   return (
-    <StyledLink
+    <NavLink
       href={href || ""}
-      $isActive={isActive}
+      className={`${styles.styledLink} ${isActive ? styles.isActive : ''}`}
       onClick={onClick && handleOnClick}
     >
       {label}
-    </StyledLink>
+    </NavLink>
   );
 };
 
 export default NavbarItem;
-
-const StyledLink = styled(NavLink)<{ $isActive?: boolean }>`
-  font-size: 14px;
-  font-weight: 500;
-  &:hover {
-    text-decoration: none;
-  }
-  color: ${(props) => (props.$isActive ? "#1f2937" : "#6b7280")};
-  text-decoration: none;
-  cursor: pointer;
-
-  &:after {
-    content: "";
-    display: block;
-    width: 50%;
-    height: 2px;
-    margin: 0 auto;
-    opacity: ${(props) => (props.$isActive ? 1 : 0)};
-    margin-top: 12px;
-    background-color: #6b7280;
-    border-radius: 2px;
-  }
-`;

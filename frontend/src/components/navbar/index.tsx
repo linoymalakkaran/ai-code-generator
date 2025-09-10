@@ -1,5 +1,5 @@
-import styled from "styled-components";
 import NavbarItem from "./item";
+import styles from "./navbar.module.scss";
 
 interface NavbarItem {
   label: string;
@@ -13,20 +13,12 @@ interface NavbarProps {
 
 const Navbar: React.FC<NavbarProps> = ({ items }) => {
   return (
-    <Container>
+    <nav className={styles.container}>
       {items.map((item, index) => (
         <NavbarItem key={index} {...item} />
       ))}
-    </Container>
+    </nav>
   );
 };
 
-export default Navbar;
-
-const Container = styled.nav`
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 32px;
-  padding-top: 16px;
-`; 
+export default Navbar; 

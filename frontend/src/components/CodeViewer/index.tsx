@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Editor } from '@monaco-editor/react';
 import { FileText, Folder, ChevronRight, ChevronDown, Save } from 'lucide-react';
-import styled from 'styled-components';
 import { Button } from '@/components/ui/button';
+import styles from './CodeViewer.module.scss';
 
 interface FileNode {
   name: string;
@@ -189,9 +189,8 @@ export const CodeViewer = ({ files, onFileChange, onSave, isReadOnly = false }: 
 
     return (
       <div key={node.path}>
-        <FileNodeContainer
-          depth={depth}
-          isSelected={isSelected}
+        <div
+          className={`${styles.fileNodeContainer} ${styles[`depth${depth}`]} ${isSelected ? styles.isSelected : ''}`}
           onClick={() => {
             if (node.type === 'folder') {
               toggleFolder(node.path);
@@ -200,7 +199,7 @@ export const CodeViewer = ({ files, onFileChange, onSave, isReadOnly = false }: 
             }
           }}
         >
-          <FileNodeContent>
+          <div className={styles.fileNodeContent}>
             {node.type === 'folder' && (
               <>
                 {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
@@ -210,10 +209,10 @@ export const CodeViewer = ({ files, onFileChange, onSave, isReadOnly = false }: 
             {node.type === 'file' && <FileText size={14} />}
             <span>{node.name}</span>
             {node.type === 'file' && actualFilePath && modifiedFiles[actualFilePath] && (
-              <ModifiedIndicator>●</ModifiedIndicator>
+              <span className={styles.modifiedIndicator}>●</span>
             )}
-          </FileNodeContent>
-        </FileNodeContainer>
+          </div>
+        </div>
         
         {node.type === 'folder' && isExpanded && node.children && (
           <div>
@@ -226,18 +225,18 @@ export const CodeViewer = ({ files, onFileChange, onSave, isReadOnly = false }: 
 
   if (Object.keys(files).length === 0) {
     return (
-      <EmptyState>
+      <div className={styles.emptyState}>
         <FileText size={48} />
-        <EmptyTitle>No files to display</EmptyTitle>
-        <EmptyText>Load your project files to start editing</EmptyText>
-      </EmptyState>
+        <div className={styles.emptyTitle}>No files to display</div>
+        <div className={styles.emptyText}>Load your project files to start editing</div>
+      </div>
     );
   }
 
   return (
-    <CodeViewerContainer>
-      <Sidebar>
-        <SidebarHeader>
+    <div className={styles.codeViewerContainer}>
+      <div className={styles.sidebar}>
+        <div className={styles.sidebarHeader}>
           <span>Files</span>
           {hasUnsavedChanges && !isReadOnly && (
             <Button
@@ -249,24 +248,24 @@ export const CodeViewer = ({ files, onFileChange, onSave, isReadOnly = false }: 
               Save
             </Button>
           )}
-        </SidebarHeader>
-        <FileTree>
+        </div>
+        <div className={styles.fileTree}>
           {fileTree.map(node => renderFileNode(node))}
-        </FileTree>
-      </Sidebar>
+        </div>
+      </div>
       
-      <EditorContainer>
+      <div className={styles.editorContainer}>
         {selectedFile ? (
           <>
-            <EditorHeader>
-              <FileTab>
+            <div className={styles.editorHeader}>
+              <div className={styles.fileTab}>
                 <FileText size={14} />
                 <span>{selectedFile.split('/').pop()}</span>
                 {modifiedFiles[selectedFile] && (
-                  <ModifiedIndicator>●</ModifiedIndicator>
+                  <span className={styles.modifiedIndicator}>●</span>
                 )}
-              </FileTab>
-            </EditorHeader>
+              </div>
+            </div>
             <Editor
               height="calc(100% - 36px)"
               language={getLanguageFromFile(selectedFile)}
@@ -364,181 +363,13 @@ export const CodeViewer = ({ files, onFileChange, onSave, isReadOnly = false }: 
             />
           </>
         ) : (
-          <EditorPlaceholder>
+          <div className={styles.editorPlaceholder}>
             <FileText size={48} />
-            <PlaceholderTitle>Select a file to edit</PlaceholderTitle>
-            <PlaceholderText>Choose a file from the sidebar to start editing</PlaceholderText>
-          </EditorPlaceholder>
+            <div className={styles.placeholderTitle}>Select a file to edit</div>
+            <div className={styles.placeholderText}>Choose a file from the sidebar to start editing</div>
+          </div>
         )}
-      </EditorContainer>
-    </CodeViewerContainer>
+      </div>
+    </div>
   );
 };
-
-const CodeViewerContainer = styled.div`
-  display: flex;
-  height: 100%;
-  background: #0d1117;
-  color: #e6edf3;
-  font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
-`;
-
-const Sidebar = styled.div`
-  width: 320px;
-  background: #161b22;
-  border-right: 1px solid #30363d;
-  display: flex;
-  flex-direction: column;
-  min-width: 200px;
-  max-width: 500px;
-`;
-
-const SidebarHeader = styled.div`
-  padding: 12px 16px;
-  border-bottom: 1px solid #30363d;
-  font-size: 14px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #161b22;
-  color: #f0f6fc;
-`;
-
-const FileTree = styled.div`
-  flex: 1;
-  overflow-y: auto;
-  padding: 8px 0;
-  
-  &::-webkit-scrollbar {
-    width: 8px;
-  }
-  
-  &::-webkit-scrollbar-track {
-    background: #161b22;
-  }
-  
-  &::-webkit-scrollbar-thumb {
-    background: #30363d;
-    border-radius: 4px;
-  }
-  
-  &::-webkit-scrollbar-thumb:hover {
-    background: #484f58;
-  }
-`;
-
-const FileNodeContainer = styled.div<{ depth: number; isSelected?: boolean }>`
-  padding: 4px 8px 4px ${({ depth }) => 12 + depth * 16}px;
-  cursor: pointer;
-  font-size: 14px;
-  background: ${({ isSelected }) => isSelected ? '#1f6feb' : 'transparent'};
-  color: ${({ isSelected }) => isSelected ? '#ffffff' : '#e6edf3'};
-  border-radius: 6px;
-  margin: 1px 8px;
-  transition: background-color 0.1s ease;
-  
-  &:hover {
-    background: ${({ isSelected }) => isSelected ? '#1f6feb' : '#21262d'};
-  }
-`;
-
-const FileNodeContent = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 0;
-  
-  svg {
-    flex-shrink: 0;
-  }
-`;
-
-const ModifiedIndicator = styled.span`
-  color: #f85149;
-  margin-left: auto;
-  font-size: 12px;
-  line-height: 1;
-  font-weight: bold;
-`;
-
-const EditorContainer = styled.div`
-  flex: 1;
-  background: #0d1117;
-  display: flex;
-  flex-direction: column;
-`;
-
-const EditorHeader = styled.div`
-  background: #161b22;
-  border-bottom: 1px solid #30363d;
-  display: flex;
-  align-items: center;
-  padding: 0;
-  height: 36px;
-  min-height: 36px;
-`;
-
-const FileTab = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  background: #0d1117;
-  border-right: 1px solid #30363d;
-  color: #e6edf3;
-  font-size: 13px;
-  min-width: 0;
-  
-  span {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-`;
-
-const EditorPlaceholder = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  color: #7d8590;
-  background: #0d1117;
-`;
-
-const PlaceholderTitle = styled.div`
-  font-size: 20px;
-  font-weight: 600;
-  margin-top: 16px;
-  color: #f0f6fc;
-`;
-
-const PlaceholderText = styled.div`
-  font-size: 14px;
-  margin-top: 8px;
-  color: #8b949e;
-`;
-
-const EmptyState = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  background: #0d1117;
-  color: #7d8590;
-`;
-
-const EmptyTitle = styled.div`
-  font-size: 20px;
-  font-weight: 600;
-  margin-top: 16px;
-  color: #f0f6fc;
-`;
-
-const EmptyText = styled.div`
-  font-size: 14px;
-  margin-top: 8px;
-  color: #8b949e;
-`;

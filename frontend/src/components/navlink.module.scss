@@ -1,0 +1,12 @@
+.navLink {
+  text-decoration: none;
+  color: #6b7280;
+  
+  &:hover {
+    color: #1f2937;
+  }
+  
+  &.active {
+    color: #1f2937;
+  }
+}
