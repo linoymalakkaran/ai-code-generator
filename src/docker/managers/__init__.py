@@ -1,1 +1,0 @@
-# Docker managers package
