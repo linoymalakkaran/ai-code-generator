@@ -1,332 +1,186 @@
-import docker
-import os
-import json
+"""
+Container Manager Facade
+Provides a simplified interface for all container management operations while maintaining backward compatibility.
+This is the main entry point that replaces the original container_manager.py functionality.
+"""
+
 import logging
-import tempfile
-import shutil
-from pathlib import Path
-from typing import Dict, Optional, Any
-import uuid
+from typing import Dict, Optional, Any, List
+from container_management.managers.container_management_facade import ContainerManagementFacade
 
 logger = logging.getLogger(__name__)
 
-class ContainerManager:
+
+class ContainerManagerFacade:
+    """
+    Main facade class that provides a unified interface for all container management operations.
+    Implements Facade Pattern to simplify complex subsystem interactions.
+    Maintains backward compatibility with the original container_manager.py interface.
+    """
+    
     def __init__(self):
-        self.docker_client = docker.from_env()
-        self.active_containers: Dict[str, Dict[str, Any]] = {}
-        self.base_image = "node:18-alpine"
-        
+        self.management_facade = ContainerManagementFacade()
+        self.active_containers = {}  # For backward compatibility
+        self.base_image = "node:18-alpine"  # For backward compatibility
+        logger.info("🎭 ContainerManagerFacade initialized")
+    
+    # Main Operations (Backward Compatible Interface)
     def create_session_container(self, session_id: str) -> Dict[str, Any]:
-        """
-        Create a new Docker container for a user session.
-        """
+        """Create a new Docker container for a user session"""
         try:
-            # Create a temporary directory for this session
-            session_dir = Path(f"./sessions/{session_id}")
-            session_dir.mkdir(parents=True, exist_ok=True)
+            result = self.management_facade.create_session_container(session_id)
             
-            # Create the basic React/Vite project structure
-            self._create_base_project(session_dir)
-            
-            # Generate a unique port for this container
-            port = self._get_available_port()
-            
-            # Create and start the container
-            container = self.docker_client.containers.run(
-                self.base_image,
-                command="tail -f /dev/null",  # Keep container running
-                detach=True,
-                name=f"session-{session_id}",
-                ports={'5173/tcp': port},
-                volumes={
-                    str(session_dir.absolute()): {'bind': '/app', 'mode': 'rw'}
-                },
-                working_dir='/app',
-                environment={
-                    'NODE_ENV': 'development'
+            # Update active_containers for backward compatibility
+            if result['status'] == 'success':
+                self.active_containers[session_id] = {
+                    'container_id': result['container_id'],
+                    'container_name': result['container_name'],
+                    'port': result['port'],
+                    'session_dir': result['session_dir'],
+                    'url': result['url'],
+                    'status': result['status']
                 }
-            )
             
-            # Setup the development environment inside the container
-            self._setup_container_environment(container)
-            
-            container_info = {
-                'container_id': container.id,
-                'container_name': container.name,
-                'port': port,
-                'session_dir': str(session_dir),
-                'url': f'http://localhost:{port}',
-                'status': 'running'
-            }
-            
-            self.active_containers[session_id] = container_info
-            
-            logger.info(f"Created container for session {session_id} on port {port}")
-            return container_info
+            return result
             
         except Exception as e:
-            logger.error(f"Error creating container for session {session_id}: {e}")
+            logger.error(f"❌ Error in create_session_container: {e}")
             return {
                 'status': 'error',
                 'message': str(e)
             }
-    
-    def _create_base_project(self, session_dir: Path):
-        """
-        Create the base React/Vite project structure.
-        """
-        # Create directory structure
-        (session_dir / "src").mkdir(exist_ok=True)
-        (session_dir / "src" / "components").mkdir(exist_ok=True)
-        (session_dir / "src" / "components" / "ui").mkdir(exist_ok=True)
-        (session_dir / "src" / "lib").mkdir(exist_ok=True)
-        (session_dir / "public").mkdir(exist_ok=True)
-        
-        # Copy base files from the frontend template
-        frontend_template = Path("./frontend")
-        if frontend_template.exists():
-            # Copy package.json
-            if (frontend_template / "package.json").exists():
-                shutil.copy2(frontend_template / "package.json", session_dir / "package.json")
-            
-            # Copy other essential files
-            essential_files = [
-                "vite.config.ts",
-                "tsconfig.json", 
-                "tsconfig.app.json",
-                "tsconfig.node.json",
-                "tailwind.config.js",
-                "postcss.config.js",
-                "components.json"
-            ]
-            
-            for file in essential_files:
-                src_file = frontend_template / file
-                if src_file.exists():
-                    shutil.copy2(src_file, session_dir / file)
-        
-        # Create basic index.html
-        index_html = """<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AI Generated App</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>"""
-        
-        with open(session_dir / "index.html", "w") as f:
-            f.write(index_html)
-        
-        # Create basic main.tsx
-        main_tsx = """import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import App from './App.tsx'
-import './index.css'
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)"""
-        
-        with open(session_dir / "src" / "main.tsx", "w") as f:
-            f.write(main_tsx)
-        
-        # Create basic App.tsx
-        app_tsx = """function App() {
-  return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold text-gray-900 mb-4">
-          Welcome to Your AI Generated App
-        </h1>
-        <p className="text-gray-600">
-          Your app is being generated. Please wait...
-        </p>
-      </div>
-    </div>
-  )
-}
-
-export default App"""
-        
-        with open(session_dir / "src" / "App.tsx", "w") as f:
-            f.write(app_tsx)
-        
-        # Create basic CSS
-        index_css = """@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}"""
-        
-        with open(session_dir / "src" / "index.css", "w") as f:
-            f.write(index_css)
-    
-    def _setup_container_environment(self, container):
-        """
-        Setup the development environment inside the container.
-        """
-        try:
-            # Install dependencies
-            container.exec_run("npm install", workdir="/app")
-            
-            # Start the development server in the background
-            container.exec_run("npm run dev &", workdir="/app", detach=True)
-            
-            logger.info(f"Setup complete for container {container.name}")
-        except Exception as e:
-            logger.error(f"Error setting up container environment: {e}")
-    
-    def _get_available_port(self) -> int:
-        """
-        Get an available port for the container.
-        """
-        import socket
-        
-        # Start from port 3001 and find the next available port
-        port = 3001
-        while port < 4000:
-            try:
-                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                    s.bind(('', port))
-                    return port
-            except OSError:
-                port += 1
-        
-        raise Exception("No available ports found")
     
     def write_files_to_container(self, session_id: str, files: Dict[str, str]) -> Dict[str, Any]:
-        """
-        Write generated files to the session container.
-        """
-        try:
-            if session_id not in self.active_containers:
-                return {
-                    'status': 'error',
-                    'message': f'No active container for session {session_id}'
-                }
-            
-            container_info = self.active_containers[session_id]
-            session_dir = Path(container_info['session_dir'])
-            
-            results = []
-            for file_path, content in files.items():
-                try:
-                    # Ensure the file path is within the session directory
-                    if file_path.startswith('/'):
-                        file_path = file_path[1:]
-                    
-                    full_path = session_dir / file_path
-                    full_path.parent.mkdir(parents=True, exist_ok=True)
-                    
-                    with open(full_path, 'w', encoding='utf-8') as f:
-                        f.write(content)
-                    
-                    results.append({
-                        'file': file_path,
-                        'status': 'success'
-                    })
-                    
-                    logger.info(f"Wrote file {file_path} to session {session_id}")
-                    
-                except Exception as e:
-                    results.append({
-                        'file': file_path,
-                        'status': 'error',
-                        'message': str(e)
-                    })
-                    logger.error(f"Error writing file {file_path}: {e}")
-            
-            # Restart the dev server to pick up changes
-            container = self.docker_client.containers.get(container_info['container_id'])
-            container.exec_run("pkill -f 'npm run dev'", workdir="/app")
-            container.exec_run("npm run dev &", workdir="/app", detach=True)
-            
-            return {
-                'status': 'success',
-                'results': results,
-                'url': container_info['url']
-            }
-            
-        except Exception as e:
-            logger.error(f"Error writing files to container {session_id}: {e}")
-            return {
-                'status': 'error',
-                'message': str(e)
-            }
+        """Write generated files to the session container"""
+        return self.management_facade.write_files_to_container(session_id, files)
     
     def get_container_info(self, session_id: str) -> Optional[Dict[str, Any]]:
-        """
-        Get information about a session container.
-        """
-        return self.active_containers.get(session_id)
+        """Get information about a session container"""
+        return self.management_facade.get_container_info(session_id)
     
     def stop_container(self, session_id: str) -> Dict[str, Any]:
-        """
-        Stop and remove a session container.
-        """
-        try:
-            if session_id not in self.active_containers:
-                return {
-                    'status': 'error',
-                    'message': f'No active container for session {session_id}'
-                }
-            
-            container_info = self.active_containers[session_id]
-            container = self.docker_client.containers.get(container_info['container_id'])
-            
-            container.stop()
-            container.remove()
-            
-            # Clean up session directory
-            session_dir = Path(container_info['session_dir'])
-            if session_dir.exists():
-                shutil.rmtree(session_dir)
-            
+        """Stop and remove a session container"""
+        result = self.management_facade.stop_container(session_id)
+        
+        # Update active_containers for backward compatibility
+        if result['status'] == 'success' and session_id in self.active_containers:
             del self.active_containers[session_id]
-            
-            logger.info(f"Stopped and removed container for session {session_id}")
-            return {
-                'status': 'success',
-                'message': f'Container for session {session_id} stopped'
-            }
-            
-        except Exception as e:
-            logger.error(f"Error stopping container for session {session_id}: {e}")
-            return {
-                'status': 'error',
-                'message': str(e)
-            }
+        
+        return result
     
     def list_active_containers(self) -> Dict[str, Any]:
-        """
-        List all active session containers.
-        """
-        return {
-            'active_sessions': len(self.active_containers),
-            'containers': self.active_containers
-        }
+        """List all active session containers"""
+        result = self.management_facade.list_active_containers()
+        
+        # Update active_containers for backward compatibility
+        self.active_containers = result['containers']
+        
+        return result
     
     def cleanup_all_containers(self):
-        """
-        Stop and remove all session containers.
-        """
-        for session_id in list(self.active_containers.keys()):
-            self.stop_container(session_id)
+        """Stop and remove all session containers"""
+        result = self.management_facade.cleanup_all_containers()
+        
+        # Clear active_containers for backward compatibility
+        self.active_containers.clear()
+        
+        return result
+    
+    # Extended Functionality (New Features)
+    def create_typed_container(self, session_id: str, project_type: str) -> Dict[str, Any]:
+        """Create a container with a specific project type"""
+        return self.management_facade.create_session_container(session_id, project_type)
+    
+    def get_session_files(self, session_id: str) -> List[str]:
+        """Get list of files in session"""
+        return self.management_facade.get_session_files(session_id)
+    
+    def read_session_files(self, session_id: str, file_paths: List[str]) -> Dict[str, str]:
+        """Read specific files from session"""
+        return self.management_facade.read_session_files(session_id, file_paths)
+    
+    def delete_session_files(self, session_id: str, file_paths: List[str]) -> Dict[str, Any]:
+        """Delete specific files from session"""
+        return self.management_facade.delete_session_files(session_id, file_paths)
+    
+    def get_environment_info(self, session_id: str) -> Dict[str, Any]:
+        """Get environment information for session"""
+        return self.management_facade.get_environment_info(session_id)
+    
+    def get_system_status(self) -> Dict[str, Any]:
+        """Get comprehensive system status"""
+        return self.management_facade.get_system_status()
+    
+    # Health Check Operations
+    def health_check(self) -> Dict[str, Any]:
+        """Comprehensive health check"""
+        status = self.get_system_status()
+        status.update({
+            "facade_status": "healthy",
+            "total_services": 6,  # All initialized services
+            "backward_compatibility": True
+        })
+        return status
+    
+    # Backward Compatibility Properties
+    @property
+    def docker_client(self):
+        """Get Docker client for backward compatibility"""
+        return self.management_facade.docker_client_service.get_client()
+    
+    # Private methods for backward compatibility
+    def _create_base_project(self, session_dir):
+        """Create base project (backward compatibility)"""
+        return self.management_facade.project_service.create_base_project(session_dir)
+    
+    def _setup_container_environment(self, container):
+        """Setup container environment (backward compatibility)"""
+        return self.management_facade.environment_service.setup_node_environment(container)
+    
+    def _get_available_port(self) -> int:
+        """Get available port (backward compatibility)"""
+        return self.management_facade.port_service.get_available_port()
 
-# Global container manager instance
-container_manager = ContainerManager()
+
+# Global facade instance (Singleton pattern)
+_container_facade = None
+
+def get_container_facade() -> ContainerManagerFacade:
+    """Get the global container facade instance (Singleton)"""
+    global _container_facade
+    if _container_facade is None:
+        _container_facade = ContainerManagerFacade()
+    return _container_facade
+
+
+# Backward Compatibility Class
+class ContainerManager(ContainerManagerFacade):
+    """
+    Backward compatibility class that maintains the exact same interface as the original ContainerManager.
+    This class inherits from ContainerManagerFacade and provides the same API.
+    """
+    
+    def __init__(self):
+        super().__init__()
+        logger.info("🔄 ContainerManager (backward compatibility) initialized")
+
+
+# Global container manager instance for backward compatibility
+container_manager = get_container_facade()
+
+# Alternative access patterns
+def get_container_manager() -> ContainerManager:
+    """Get container manager instance"""
+    return ContainerManager()
+
+def create_session_container(session_id: str) -> Dict[str, Any]:
+    """Create session container (function-level access)"""
+    return get_container_facade().create_session_container(session_id)
+
+def write_files_to_container(session_id: str, files: Dict[str, str]) -> Dict[str, Any]:
+    """Write files to container (function-level access)"""
+    return get_container_facade().write_files_to_container(session_id, files)
+
+def stop_container(session_id: str) -> Dict[str, Any]:
+    """Stop container (function-level access)"""
+    return get_container_facade().stop_container(session_id)
