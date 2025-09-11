@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "../ui/button";
+import { LoginDialog, RegisterDialog } from "../auth";
 import styles from "./navbar.module.scss";
 
 interface DemoLink {
@@ -14,8 +15,10 @@ interface NavbarProps {
   logoAlt?: string;
   appName?: string;
   demoLinks?: DemoLink[];
-  onLogin?: () => void;
-  onRegister?: () => void;
+  onLogin?: (email: string, password: string) => void;
+  onAzureLogin?: () => void;
+  onRegister?: (name: string, email: string, password: string) => void;
+  onAzureRegister?: () => void;
 }
 
 const defaultDemoLinks: DemoLink[] = [
@@ -24,21 +27,7 @@ const defaultDemoLinks: DemoLink[] = [
     href: "/dashboard",
     description: "View analytics and insights"
   },
-  {
-    label: "Create",
-    href: "/create",
-    description: "Create new content"
-  },
-  {
-    label: "Gallery",
-    href: "/gallery",
-    description: "Browse examples"
-  },
-  {
-    label: "API Docs",
-    href: "/docs",
-    description: "Developer documentation"
-  }
+
 ];
 
 const Navbar: React.FC<NavbarProps> = ({
@@ -47,31 +36,51 @@ const Navbar: React.FC<NavbarProps> = ({
   appName = "ADP Code",
   demoLinks = defaultDemoLinks,
   onLogin,
-  onRegister
+  onAzureLogin,
+  onRegister,
+  onAzureRegister
 }) => {
   const location = useLocation();
-
-  const handleLogin = () => {
-    if (onLogin) {
-      onLogin();
-    } else {
-      // Default login behavior
-      console.log("Login clicked");
-    }
-  };
-
-  const handleRegister = () => {
-    if (onRegister) {
-      onRegister();
-    } else {
-      // Default register behavior
-      console.log("Register clicked");
-    }
-  };
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
 
   const isActiveLink = (href: string) => {
     return location.pathname === href;
   };
+
+  const toggleMobileMenu = () => {
+    setIsMobileMenuOpen(!isMobileMenuOpen);
+  };
+
+  const closeMobileMenu = () => {
+    setIsMobileMenuOpen(false);
+  };
+
+  // Close mobile menu when route changes
+  React.useEffect(() => {
+    closeMobileMenu();
+  }, [location.pathname]);
+
+  // Close mobile menu when pressing Escape key
+  React.useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeMobileMenu();
+      }
+    };
+
+    if (isMobileMenuOpen) {
+      document.addEventListener('keydown', handleEscape);
+      // Prevent body scroll when mobile menu is open
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+
+    return () => {
+      document.removeEventListener('keydown', handleEscape);
+      document.body.style.overflow = 'unset';
+    };
+  }, [isMobileMenuOpen]);
 
   return (
     <nav className={`${styles.navbar} shadow-md`}>
@@ -110,42 +119,127 @@ const Navbar: React.FC<NavbarProps> = ({
 
         {/* Authentication Buttons */}
         <div className={styles.authButtons}>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleLogin}
-            className={styles.loginButton}
-          >
-            Login
-          </Button>
-          <Button
-            variant="default"
-            size="sm"
-            onClick={handleRegister}
-            className={`${styles.registerButton} hover:shadow-lg`}
-          >
-            Register
-          </Button>
+          <LoginDialog onLogin={onLogin} onAzureLogin={onAzureLogin}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={styles.loginButton}
+            >
+              Login
+            </Button>
+          </LoginDialog>
+          <RegisterDialog onRegister={onRegister} onAzureRegister={onAzureRegister}>
+            <Button
+              variant="default"
+              size="sm"
+              className={`${styles.registerButton} hover:shadow-lg`}
+            >
+              Register
+            </Button>
+          </RegisterDialog>
         </div>
 
         {/* Mobile Menu Button */}
-        <button className={styles.mobileMenuButton}>
+        <button 
+          className={styles.mobileMenuButton}
+          onClick={toggleMobileMenu}
+          aria-label="Toggle mobile menu"
+        >
           <svg
-            className={styles.hamburger}
+            className={`${styles.hamburger} ${isMobileMenuOpen ? styles.open : ''}`}
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
             xmlns="http://www.w3.org/2000/svg"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M4 6h16M4 12h16M4 18h16"
-            />
+            {isMobileMenuOpen ? (
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
+            ) : (
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 6h16M4 12h16M4 18h16"
+              />
+            )}
           </svg>
         </button>
       </div>
+
+      {/* Mobile Menu Overlay */}
+      {isMobileMenuOpen && (
+        <div 
+          className={`${styles.mobileMenuOverlay} ${isMobileMenuOpen ? styles.open : ''}`} 
+          onClick={closeMobileMenu}
+        >
+          <div 
+            className={`${styles.mobileMenu} ${isMobileMenuOpen ? styles.open : ''}`} 
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Mobile Navigation Links */}
+            <div className={styles.mobileNavigation}>
+              {demoLinks.map((link, index) => (
+                <Link
+                  key={index}
+                  to={link.href}
+                  className={`${styles.mobileNavLink} ${
+                    isActiveLink(link.href) ? styles.active : ''
+                  }`}
+                  title={link.description}
+                  onClick={closeMobileMenu}
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+
+            {/* Mobile Authentication Buttons */}
+            <div className={styles.mobileAuthButtons}>
+              <LoginDialog 
+                onLogin={(email, password) => {
+                  if (onLogin) onLogin(email, password);
+                  closeMobileMenu();
+                }}
+                onAzureLogin={() => {
+                  if (onAzureLogin) onAzureLogin();
+                  closeMobileMenu();
+                }}
+              >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={styles.mobileLoginButton}
+                >
+                  Login
+                </Button>
+              </LoginDialog>
+              <RegisterDialog 
+                onRegister={(name, email, password) => {
+                  if (onRegister) onRegister(name, email, password);
+                  closeMobileMenu();
+                }}
+                onAzureRegister={() => {
+                  if (onAzureRegister) onAzureRegister();
+                  closeMobileMenu();
+                }}
+              >
+                <Button
+                  variant="default"
+                  size="sm"
+                  className={styles.mobileRegisterButton}
+                >
+                  Register
+                </Button>
+              </RegisterDialog>
+            </div>
+          </div>
+        </div>
+      )}
     </nav>
   );
 };

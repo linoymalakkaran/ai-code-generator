@@ -3,6 +3,7 @@ import "./App.css";
 import { Route, Routes } from "react-router-dom";
 
 import NewScreen from "./screens/New";
+import Create from "./screens/Create";
 import Navbar from "./components/navbar";
 import styles from "./App.module.scss";
 
@@ -23,7 +24,7 @@ const App: React.FC = () => {
 
   return (
     <div className={`${styles.container} bg-background`}>
-      <Navbar 
+      <Navbar
         logoSrc="/logo.png"
         appName="ADP Code"
         onLogin={handleLogin}
@@ -32,7 +33,7 @@ const App: React.FC = () => {
       <div className={styles.contentContainer}>
         <Routes>
           <Route path="/" element={<NewScreen />} />
-      
+          <Route path="/create" element={<Create />} />
         </Routes>
       </div>
     </div>

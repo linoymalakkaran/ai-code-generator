@@ -2,14 +2,13 @@
 
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList } from "./ui/breadcrumb";
 import {
+  DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@radix-ui/react-dropdown-menu";
+} from "./ui/dropdown-menu";
 import { MenuIcon, ServerIcon } from "lucide-react";
-
-import { DropdownMenu } from "./ui/dropdown-menu";
-import { DropdownMenuGroup } from "@radix-ui/react-dropdown-menu";
-import { DropdownMenuItem } from "@radix-ui/react-dropdown-menu";
 import styles from "./header.module.scss";
 
 const Header = () => {
