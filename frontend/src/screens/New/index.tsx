@@ -67,7 +67,7 @@ const NewScreen: React.FC = () => {
       <div className={`${styles.centerColumn} flex flex-col flex-1`}>
         <div className={`${styles.logoTitleGroup} flex flex-col gap-2`}>
           <img src="src/assets/logo-without-text.png" width={96} className="bg-primary p-2 rounded-lg" />
-          <h1 className="text-3xl mb-0 font-bold text-primary">Build with intelligence.</h1>
+          <h1 className="text-3xl mb-0 font-bold text-primary">AD Ports Group - Software builder</h1>
           <p className="text-xl font-normal text-muted-foreground opacity-70">
             From an idea to a live web app prototype
           </p>

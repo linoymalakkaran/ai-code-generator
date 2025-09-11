@@ -1,6 +1,7 @@
 import json
 import time
 import uuid
+import logging
 from dataclasses import dataclass
 from enum import Enum
 
@@ -8,6 +9,9 @@ from baml_client.sync_client import BamlSyncClient, b
 from baml_client.types import Message as ConvoMessage
 
 from tools import create_app_environment, edit_code, load_code, create_file_from_plan, get_sandbox_url
+from .services.multimodal_service import MultimodalService
+
+logger = logging.getLogger(__name__)
 
 
 class MessageType(Enum):
@@ -115,40 +119,62 @@ class Agent:
         for path, content in code_map.items():
             code_files.append({"path": path, "content": str(content)})
 
-        # Process attached files if provided
+        # Process attached files using multimodal service
         processed_feedback = feedback
-        baml_attached_files = []
+        baml_function_params = {}
+        
         if attached_files:
-            file_descriptions = []
-            for file_info in attached_files:
-                file_name = file_info.get("name", "unknown")
-                file_type = file_info.get("type", "unknown")
-                file_size = file_info.get("size", 0)
-                file_data = file_info.get("data", "")
+            try:
+                # Process files with multimodal service
+                processed_files = MultimodalService.process_attached_files(attached_files)
                 
-                # Add to BAML attached files
-                baml_attached_files.append({
-                    "name": file_name,
-                    "type": file_type,
-                    "size": file_size,
-                    "data": file_data
-                })
+                # Add file descriptions to feedback
+                file_description = MultimodalService.create_file_description(processed_files)
+                if file_description:
+                    processed_feedback += file_description
                 
-                if file_type.startswith("image/"):
-                    file_descriptions.append(f"Image file: {file_name} ({file_type})")
-                else:
-                    file_descriptions.append(f"File: {file_name} ({file_type}, {file_size} bytes)")
-            
-            if file_descriptions:
-                processed_feedback += "\n\nAttached files:\n" + "\n".join(file_descriptions)
-                processed_feedback += "\nPlease consider these files when implementing the requested changes."
+                # Get BAML function parameters
+                baml_function_params = MultimodalService.get_baml_function_params(processed_files)
+                
+                logger.info(f"Processed {len(attached_files)} files: PDF={processed_files['has_pdf']}, Images={processed_files['has_images']}")
+                
+            except Exception as e:
+                logger.error(f"Error processing attached files: {str(e)}")
+                # Fallback to basic processing
+                baml_function_params = {"attached_files": attached_files or []}
 
         history = self.get_history()
-        stream = self.model_client.stream.EditCode(
-            history, processed_feedback, code_files, package_json, baml_attached_files
-        )
-        sent_plan = False
+        
+        # Choose appropriate BAML function based on file types
+        try:
+            if baml_function_params.get("pdf_object") and baml_function_params.get("has_multimodal"):
+                # Use PDF-specific function
+                stream = self.model_client.stream.EditCodeWithPdf(
+                    history, processed_feedback, code_files, package_json, baml_function_params["pdf_object"]
+                )
+                logger.info("Using EditCodeWithPdf function")
+            elif baml_function_params.get("image_object") and baml_function_params.get("has_multimodal"):
+                # Use Image-specific function
+                stream = self.model_client.stream.EditCodeWithImage(
+                    history, processed_feedback, code_files, package_json, baml_function_params["image_object"]
+                )
+                logger.info("Using EditCodeWithImage function")
+            else:
+                # Use regular function
+                stream = self.model_client.stream.EditCode(
+                    history, processed_feedback, code_files, package_json, baml_function_params.get("attached_files", [])
+                )
+                logger.info("Using EditCode function")
+                
+        except Exception as e:
+            logger.error(f"Error calling BAML function: {str(e)}")
+            # Fallback to regular function
+            stream = self.model_client.stream.EditCode(
+                history, processed_feedback, code_files, package_json, attached_files or []
+            )
+            logger.info("Using fallback EditCode function")
 
+        sent_plan = False
         new_code_map = {}
         plan_msg_id = str(uuid.uuid4())
         file_msg_id = str(uuid.uuid4())

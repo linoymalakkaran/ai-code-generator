@@ -5,6 +5,7 @@ import sys
 import os
 import uuid
 import time
+import logging
 from typing import Dict, List, AsyncGenerator, Optional
 
 # Add project root to path for imports  
@@ -19,6 +20,9 @@ from baml_client.types import Message as ConvoMessage
 from tools import create_app_environment, edit_code, load_code, create_project_zip
 from session_manager import SessionManager
 from models.message import Message, MessageType
+from services.multimodal_service import MultimodalService
+
+logger = logging.getLogger(__name__)
 
 
 class AgentService:
@@ -164,9 +168,40 @@ class AgentService:
             streaming_success = False
             
             try:
-                stream = self.model_client.stream.EditCode(
-                    history, feedback, code_files, package_json, attached_files or []
-                )
+                # Use multimodal service to determine function and process files
+                try:
+                    multimodal_service = MultimodalService()
+                    function_name, processed_files = multimodal_service.get_function_and_processed_files(attached_files)
+                    
+                    logger.info(f"Selected BAML function: {function_name}")
+                    print(f"🎯 Selected BAML function: {function_name}")
+                    if processed_files:
+                        logger.info(f"Processed {len(processed_files)} attached files")
+                        print(f"📎 Processed {len(processed_files)} attached files")
+                    
+                except Exception as multimodal_error:
+                    logger.error(f"Error processing multimodal files: {multimodal_error}")
+                    print(f"⚠️ Multimodal processing failed: {multimodal_error}, falling back to EditCode")
+                    function_name = "EditCode"
+                    processed_files = []
+                
+                # Call the appropriate BAML function based on file types
+                if function_name == "EditCodeWithPdf" and processed_files:
+                    logger.info("Using EditCodeWithPdf function")
+                    stream = self.model_client.stream.EditCodeWithPdf(
+                        history, feedback, code_files, package_json, processed_files[0]  # First PDF
+                    )
+                elif function_name == "EditCodeWithImage" and processed_files:
+                    logger.info("Using EditCodeWithImage function")
+                    stream = self.model_client.stream.EditCodeWithImage(
+                        history, feedback, code_files, package_json, processed_files[0]  # First image
+                    )
+                else:
+                    # Fallback to original EditCode function
+                    logger.info("Using fallback EditCode function")
+                    stream = self.model_client.stream.EditCode(
+                        history, feedback, code_files, package_json, attached_files or []
+                    )
                 
                 # Streaming control variables
                 max_empty_partials = 30
@@ -252,9 +287,37 @@ class AgentService:
             if not new_code_map or not streaming_success:
                 print("🔄 Falling back to direct API call...")
                 try:
-                    direct_result = self.model_client.EditCode(
-                        history, feedback, code_files, package_json, attached_files or []
-                    )
+                    # Use multimodal service to determine function and process files
+                    try:
+                        multimodal_service = MultimodalService()
+                        function_name, processed_files = multimodal_service.get_function_and_processed_files(attached_files)
+                        
+                        logger.info(f"Direct call using function: {function_name}")
+                        print(f"🎯 Direct call using function: {function_name}")
+                        
+                    except Exception as multimodal_error:
+                        logger.error(f"Error processing multimodal files in direct call: {multimodal_error}")
+                        print(f"⚠️ Multimodal processing failed in direct call: {multimodal_error}, falling back to EditCode")
+                        function_name = "EditCode"
+                        processed_files = []
+                    
+                    # Call the appropriate BAML function based on file types
+                    if function_name == "EditCodeWithPdf" and processed_files:
+                        logger.info("Direct call using EditCodeWithPdf function")
+                        direct_result = self.model_client.EditCodeWithPdf(
+                            history, feedback, code_files, package_json, processed_files[0]  # First PDF
+                        )
+                    elif function_name == "EditCodeWithImage" and processed_files:
+                        logger.info("Direct call using EditCodeWithImage function")
+                        direct_result = self.model_client.EditCodeWithImage(
+                            history, feedback, code_files, package_json, processed_files[0]  # First image
+                        )
+                    else:
+                        # Fallback to original EditCode function
+                        logger.info("Direct call using fallback EditCode function")
+                        direct_result = self.model_client.EditCode(
+                            history, feedback, code_files, package_json, attached_files or []
+                        )
                     
                     # Handle plan from direct result
                     if hasattr(direct_result, 'plan') and direct_result.plan and not sent_plan:

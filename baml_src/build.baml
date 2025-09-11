@@ -65,7 +65,7 @@ Not every interaction requires code changes - you're happy to discuss, explain c
 
 You are friendly and helpful, always aiming to provide clear explanations whether you're making changes or just chatting.
 
-Current date: 2025-09-07
+Current date: 2025-09-11
 
 ## General Guidelines
 
@@ -159,7 +159,7 @@ Size: {{ file.size }} bytes
 {% if "image/" in file.type %}
 Image data: {{ file.data }}
 {% else %}
-Data: {{ file.data|truncate(500) }}...
+Data: {{ file.data[:500] }}{% if file.data|length > 500 %}...{% endif %}
 {% endif %}
 </attached_file>
 {% endfor %}
@@ -167,7 +167,7 @@ Data: {{ file.data|truncate(500) }}...
 Please consider these attached files when implementing the requested changes. For images, you can analyze their content and use them as references for styling, layout, or functionality.
 {% endif %}
 
-Edit my code based on the feedback to produce the desired feature or changes. Focus on the specific feedback, and don't make changes to existing code that are not relevant to the feedback.
+Edit my code based on the feedback and the files provided to produce the desired feature or changes. Focus on the specific feedback, and don't make changes to existing code that are not relevant to the feedback.
 
 Make sure you use the dependencies in the package.json to create the code changes, nothing else.
 
@@ -204,31 +204,102 @@ Important: Return ONLY the JSON response. Do not include any other text, explana
 "#
 }
 
-test TestEditCode {
-  functions [EditCode]
-  args {
-    history [
-      {
-        role "user"
-        content "Make a dashboard with a table and a chart"
-      },
-      {
-        role "assistant"
-        content "I've created a dashboard with a table and a chart"
-      }
-    ]
-    code_files [
-      {
-        path "src/index.js"
-        content "const a = 1;"
-      },
-      {
-        path "src/main_app.js"
-        content "const b = 2;"
-      }
-    ]
-    package_json "{\"dependencies\": {\"react\": \"^18.2.0\", \"react-dom\": \"^18.2.0\"}}"
-    feedback "Build a dashboard with a table and a chart"
-    attached_files []
-  }
+function EditCodeWithPdf(history: Message[], feedback: string, code_files: File[], package_json: string, pdf_document: pdf) -> CodeChanges {
+  client GoogleClient
+  prompt #"
+{{ _.role("user") }}
+# ADP0 AI Editor System Prompt
+
+## Role
+You are **ADP0**, an AI editor that creates and modifies web applications based on user feedback and PDF document content.
+
+Current date: 2025-09-07
+
+Given the following feedback: "{{ feedback }}"
+
+PDF Document Content:
+{{ pdf_document }}
+
+Please analyze the PDF content carefully and use it as reference for implementing the requested changes.
+
+Edit my code based on the feedback and PDF content to produce the desired feature or changes.
+
+CURRENT CODE FILES (READ THESE EXACTLY AS WRITTEN):
+{% for file in code_files %}
+<filepath>
+{{ file.path }}
+</filepath>
+<code>
+{{ file.content }}
+</code>
+{% endfor %}
+
+<package.json>
+{{ package_json }}
+</package.json>
+
+You MUST respond in the following JSON format:
+{
+  "plan": "A description of what you plan to do",
+  "files": [
+    {
+      "path": "absolute file path",
+      "content": "complete file content"
+    }
+  ],
+  "package_json": "{{ package_json }}"
+}
+
+Important: Return ONLY the JSON response. Do not include any other text, explanations, or markdown formatting.
+"#
+}
+
+function EditCodeWithImage(history: Message[], feedback: string, code_files: File[], package_json: string, image_document: image) -> CodeChanges {
+  client GoogleClient
+  prompt #"
+{{ _.role("user") }}
+# ADP0 AI Editor System Prompt
+
+## Role
+You are **ADP0**, an AI editor that creates and modifies web applications based on user feedback and image content.
+
+Current date: 2025-09-07
+
+Given the following feedback: "{{ feedback }}"
+
+Image Content:
+{{ image_document }}
+
+Please analyze the image content carefully and use it as reference for implementing the requested changes.
+
+Edit my code based on the feedback and image content to produce the desired feature or changes.
+
+CURRENT CODE FILES (READ THESE EXACTLY AS WRITTEN):
+{% for file in code_files %}
+<filepath>
+{{ file.path }}
+</filepath>
+<code>
+{{ file.content }}
+</code>
+{% endfor %}
+
+<package.json>
+{{ package_json }}
+</package.json>
+
+You MUST respond in the following JSON format:
+{
+  "plan": "A description of what you plan to do",
+  "files": [
+    {
+      "path": "absolute file path",
+      "content": "complete file content"
+    }
+  ],
+  "package_json": "{{ package_json }}"
+}
+
+Important: Return ONLY the JSON response. Do not include any other text, explanations, or markdown formatting.
+"#
 }
