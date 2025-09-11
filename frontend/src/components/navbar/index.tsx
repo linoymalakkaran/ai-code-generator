@@ -91,13 +91,15 @@ const Navbar: React.FC<NavbarProps> = ({
             <img 
               src={logoSrc} 
               alt={logoAlt} 
+              width={96}
+              height={96}
               className={styles.logo}
               onError={(e) => {
                 // Fallback if logo doesn't load
                 (e.target as HTMLImageElement).style.display = 'none';
               }}
             />
-            <span className={styles.appName}>{appName}</span>
+            <span  className={styles.appName}>{appName}</span>
           </Link>
         </div>
 

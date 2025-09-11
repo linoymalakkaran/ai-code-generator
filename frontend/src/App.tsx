@@ -25,8 +25,8 @@ const App: React.FC = () => {
   return (
     <div className={`${styles.container} bg-background`}>
       <Navbar
-        logoSrc="/logo.png"
-        appName="ADP Code"
+        logoSrc="/logo-without-text.png"
+        appName="ADPorts Group Software Builder"
         onLogin={handleLogin}
         onRegister={handleRegister}
       />
