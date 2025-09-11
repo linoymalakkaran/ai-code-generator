@@ -2,18 +2,37 @@ import "./App.css";
 
 import { Route, Routes } from "react-router-dom";
 
-import CreateRoute from "./screens/Create";
 import NewScreen from "./screens/New";
+import Navbar from "./components/navbar";
 import styles from "./App.module.scss";
 
 const App: React.FC = () => {
+  const handleLogin = () => {
+    // TODO: Implement login logic
+    console.log("Login clicked");
+    // For demo purposes, you could navigate to a login page
+    // navigate('/login');
+  };
+
+  const handleRegister = () => {
+    // TODO: Implement register logic
+    console.log("Register clicked");
+    // For demo purposes, you could navigate to a register page
+    // navigate('/register');
+  };
+
   return (
     <div className={`${styles.container} bg-background`}>
-      {/* <Header /> */}
+      <Navbar 
+        logoSrc="/logo.png"
+        appName="ADP Code"
+        onLogin={handleLogin}
+        onRegister={handleRegister}
+      />
       <div className={styles.contentContainer}>
         <Routes>
           <Route path="/" element={<NewScreen />} />
-          <Route path="/create" element={<CreateRoute />} />
+      
         </Routes>
       </div>
     </div>
