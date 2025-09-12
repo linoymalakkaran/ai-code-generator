@@ -22,6 +22,12 @@ class LlmResponseParser:
     def __init__(self, options: DoNotUseDirectlyCallManager):
         self.__options = options
 
+    def ChatAboutCode(
+        self, llm_response: str, baml_options: BamlCallOptions = {},
+    ) -> str:
+        result = self.__options.merge_options(baml_options).parse_response(function_name="ChatAboutCode", llm_response=llm_response, mode="request")
+        return typing.cast(str, result)
+
     def EditCode(
         self, llm_response: str, baml_options: BamlCallOptions = {},
     ) -> types.CodeChanges:
@@ -47,6 +53,12 @@ class LlmStreamParser:
 
     def __init__(self, options: DoNotUseDirectlyCallManager):
         self.__options = options
+
+    def ChatAboutCode(
+        self, llm_response: str, baml_options: BamlCallOptions = {},
+    ) -> str:
+        result = self.__options.merge_options(baml_options).parse_response(function_name="ChatAboutCode", llm_response=llm_response, mode="stream")
+        return typing.cast(str, result)
 
     def EditCode(
         self, llm_response: str, baml_options: BamlCallOptions = {},

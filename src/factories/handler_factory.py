@@ -12,7 +12,7 @@ sys.path.insert(0, project_root)
 sys.path.insert(0, src_dir)
 
 from handlers.base_handler import MessageHandler
-from handlers.message_handlers import InitHandler, UserHandler, LoadCodeHandler, SaveFilesHandler
+from handlers.message_handlers import InitHandler, UserHandler, ChatHandler, LoadCodeHandler, SaveFilesHandler
 from services.agent_service import AgentService
 from managers.connection_manager import ConnectionManager
 
@@ -31,6 +31,7 @@ class MessageHandlerFactory:
         self._handlers = [
             InitHandler(self.agent_service, self.connection_manager),
             UserHandler(self.agent_service, self.connection_manager),
+            ChatHandler(self.agent_service, self.connection_manager),
             LoadCodeHandler(self.agent_service, self.connection_manager),
             SaveFilesHandler(self.agent_service, self.connection_manager),
         ]

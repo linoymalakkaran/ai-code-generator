@@ -58,6 +58,7 @@ const Create = () => {
   const [projectFiles, setProjectFiles] = useState<Record<string, string>>({});
   const [isLoadingCode, setIsLoadingCode] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isChatMode, setIsChatMode] = useState(false);
 
   // Debug log for session_id
   useEffect(() => {
@@ -440,6 +441,26 @@ const Create = () => {
         console.error('Failed to save files:', message.data.message);
       }
     },
+
+    [MessageType.CHAT_RESPONSE]: (message: Message) => {
+      const text = message.data.text;
+
+      if (text && text.trim()) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            ...message,
+            timestamp: message.timestamp || Date.now(),
+            data: {
+              ...message.data,
+              text: text.replace(/\\/g, ""),
+              sender: Sender.ASSISTANT,
+              isStreaming: false,
+            },
+          },
+        ]);
+      }
+    },
   };
 
   const { isConnected, error, connect, send } = useMessageBus({
@@ -596,8 +617,11 @@ const Create = () => {
         );
       }
       
+      // Determine message type based on chat mode
+      const messageType = isChatMode ? MessageType.CHAT_MODE : MessageType.USER;
+      
       // Send message with attached files
-      send(MessageType.USER, { 
+      send(messageType, { 
         text: message,
         attached_files: base64Files
       });
@@ -607,7 +631,7 @@ const Create = () => {
       setMessages((prev) => [
         ...prev,
         {
-          type: MessageType.USER,
+          type: messageType,
           timestamp: Date.now(),
           data: {
             text: message,
@@ -834,6 +858,8 @@ const Create = () => {
             disabled={!isConnected || !iframeReady}
             loading={isUpdateInProgress}
             className={styles.chatInput}
+            isChatMode={isChatMode}
+            onChatModeToggle={setIsChatMode}
           />
         </div>
       </div>

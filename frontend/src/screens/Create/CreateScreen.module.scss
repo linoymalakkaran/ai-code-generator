@@ -58,6 +58,8 @@
     gap: 10px;
     overflow-y: auto;
     flex-grow: 1;
+    max-height: 60vh;
+    height: 100%;
 }
 
 .messageContainer {

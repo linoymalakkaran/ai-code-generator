@@ -8,6 +8,9 @@ interface CreateChatInputProps {
   disabled?: boolean;
   loading?: boolean;
   className?: string;
+  // Chat mode props
+  isChatMode?: boolean;
+  onChatModeToggle?: (isChatMode: boolean) => void;
 }
 
 export const CreateChatInput: React.FC<CreateChatInputProps> = ({
@@ -17,6 +20,9 @@ export const CreateChatInput: React.FC<CreateChatInputProps> = ({
   disabled = false,
   loading = false,
   className = "",
+  // Chat mode props
+  isChatMode = false,
+  onChatModeToggle,
 }) => {
   return (
     <AIChatInput
@@ -31,6 +37,10 @@ export const CreateChatInput: React.FC<CreateChatInputProps> = ({
       showCharacterCount={true}
       submitOnEnter={true}
       className={className}
+      // Chat mode props
+      showChatModeToggle={true}
+      isChatMode={isChatMode}
+      onChatModeToggle={onChatModeToggle}
     />
   );
 };

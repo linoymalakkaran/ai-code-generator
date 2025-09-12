@@ -25,6 +25,8 @@ class MessageType(Enum):
     UPDATE_IN_PROGRESS = "update_in_progress"
     UPDATE_FILE = "update_file"
     UPDATE_COMPLETED = "update_completed"
+    CHAT_MODE = "chat_mode"
+    CHAT_RESPONSE = "chat_response"
 
 
 @dataclass
@@ -217,6 +219,60 @@ class Agent:
             MessageType.UPDATE_COMPLETED, {}, session_id=session_id
         ).to_dict()
 
+    async def send_chat_message(self, *, session_id: str, message: str, attached_files: list = None):
+        """Handle chat mode messages without code generation"""
+        yield Message.new(MessageType.UPDATE_IN_PROGRESS, {}).to_dict()
+
+        try:
+            # Load current code for context
+            code_map, package_json = await self.load_code(session_id=session_id)
+            
+            # Convert code_map to File[] format for BAML function
+            code_files = []
+            for path, content in code_map.items():
+                code_files.append({"path": path, "content": str(content)})
+            
+            # Get conversation history
+            history = self.get_history()
+            
+            # Process attached files if any
+            processed_message = message
+            if attached_files:
+                try:
+                    processed_files = MultimodalService.process_attached_files(attached_files)
+                    file_description = MultimodalService.create_file_description(processed_files)
+                    if file_description:
+                        processed_message += file_description
+                except Exception as e:
+                    logger.error(f"Error processing attached files in chat mode: {str(e)}")
+
+            # Use ChatAboutCode BAML function
+            chat_response = self.model_client.ChatAboutCode(
+                history, processed_message, code_files, package_json
+            )
+            
+            # Add to history
+            await self.add_to_history(message, chat_response)
+            
+            # Send response
+            yield Message.new(
+                MessageType.CHAT_RESPONSE,
+                {"text": chat_response},
+                session_id=session_id,
+            ).to_dict()
+
+        except Exception as e:
+            logger.error(f"Error in chat mode: {str(e)}")
+            yield Message.new(
+                MessageType.CHAT_RESPONSE,
+                {"text": f"I encountered an error: {str(e)}. Please try again."},
+                session_id=session_id,
+            ).to_dict()
+
+        yield Message.new(
+            MessageType.UPDATE_COMPLETED, {}, session_id=session_id
+        ).to_dict()
+
 
 async def _load_agent():
     agent = Agent()
@@ -241,6 +297,17 @@ async def process_message(msg_json: str):
                 feedback=msg["data"]["text"],
                 attached_files=attached_files,
             )
+        
+        case MessageType.CHAT_MODE.value:
+            session_id = msg["data"]["session_id"]
+            attached_files = msg["data"].get("attached_files", [])
+
+            return agent.send_chat_message(
+                session_id=session_id,
+                message=msg["data"]["text"],
+                attached_files=attached_files,
+            )
+            
         case MessageType.INIT.value:
             session_id = msg["data"]["session_id"]
             exists = await agent.init(session_id=session_id)

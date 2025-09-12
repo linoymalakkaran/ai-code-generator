@@ -115,6 +115,54 @@ class UserHandler(MessageHandler):
                 break
 
 
+class ChatHandler(MessageHandler):
+    """Handler for CHAT_MODE messages."""
+    
+    def __init__(self, agent_service: AgentService, connection_manager: ConnectionManager):
+        self.agent_service = agent_service
+        self.connection_manager = connection_manager
+
+    def can_handle(self, message_type: str) -> bool:
+        return message_type == MessageType.CHAT_MODE.value
+
+    async def handle(
+        self, 
+        message_data: Dict[str, Any], 
+        session_id: str, 
+        connection_id: str,
+        websocket: WebSocket,
+        **kwargs
+    ) -> Optional[Dict[str, Any]]:
+        print(f"💬 Processing CHAT_MODE message for session: {session_id}")
+        
+        # Extract text and attached files
+        user_text = message_data["text"]
+        attached_files = message_data.get("attachedFiles", [])
+        
+        # Broadcast user message to other tabs immediately
+        await self.connection_manager.broadcast_to_session({
+            "type": "chat_message_sync",
+            "data": {
+                "text": user_text,
+                "attachedFiles": attached_files,
+                "timestamp": time.time(),
+                "from_connection": connection_id,
+                "mode": "chat"
+            }
+        }, session_id, sender_connection=connection_id)
+        
+        async for response in self.agent_service.send_chat_message(
+            session_id=session_id,
+            message=user_text,
+            attached_files=attached_files,
+        ):
+            print(f"💬 Sending chat response to session {session_id}: {response}")
+            success = await self.connection_manager.send_message(response, session_id)
+            if not success:
+                print(f"❌ Failed to send chat message to session {session_id}")
+                break
+
+
 class LoadCodeHandler(MessageHandler):
     """Handler for LOAD_CODE messages."""
     

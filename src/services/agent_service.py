@@ -6,6 +6,7 @@ import os
 import uuid
 import time
 import logging
+import traceback
 from typing import Dict, List, AsyncGenerator, Optional
 
 # Add project root to path for imports  
@@ -425,6 +426,71 @@ class AgentService:
         yield Message.new(
             MessageType.UPDATE_COMPLETED, 
             {"message": "Response processing complete"}, 
+            session_id=session_id
+        ).to_dict()
+
+    async def send_chat_message(
+        self, 
+        session_id: str, 
+        message: str, 
+        attached_files: Optional[List] = None
+    ) -> AsyncGenerator[Dict, None]:
+        """Handle chat mode messages without code generation."""
+        yield Message.new(MessageType.UPDATE_IN_PROGRESS, {}).to_dict()
+
+        try:
+            # Load current code for context
+            code_map, package_json = await self.load_code(session_id)
+            
+            # Convert code_map to File[] format for BAML function
+            code_files = []
+            for path, content in code_map.items():
+                code_files.append({"path": path, "content": str(content)})
+            
+            # Get conversation history
+            history = self.get_history(session_id)
+            
+            # Process attached files if any
+            processed_message = message
+            if attached_files:
+                try:
+                    multimodal_service = MultimodalService()
+                    processed_files = multimodal_service.process_attached_files(attached_files)
+                    file_description = multimodal_service.create_file_description(processed_files)
+                    if file_description:
+                        processed_message += file_description
+                except Exception as e:
+                    logger.error(f"Error processing attached files in chat mode: {str(e)}")
+
+            # Use ChatAboutCode BAML function
+            print(f"💬 Sending chat message to AI for session {session_id}")
+            chat_response = self.model_client.ChatAboutCode(
+                history, processed_message, code_files, package_json
+            )
+            
+            # Add to history
+            await self.add_to_history(session_id, message, chat_response)
+            
+            # Send response
+            yield Message.new(
+                MessageType.CHAT_RESPONSE,
+                {"text": chat_response},
+                session_id=session_id,
+            ).to_dict()
+
+        except Exception as e:
+            logger.error(f"Error in chat mode: {str(e)}")
+            print(f"❌ Chat mode error: {e}")
+            
+            yield Message.new(
+                MessageType.CHAT_RESPONSE,
+                {"text": f"I encountered an error: {str(e)}. Please try again."},
+                session_id=session_id,
+            ).to_dict()
+
+        yield Message.new(
+            MessageType.UPDATE_COMPLETED, 
+            {"message": "Chat response complete"}, 
             session_id=session_id
         ).to_dict()
 

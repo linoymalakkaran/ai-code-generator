@@ -76,6 +76,21 @@ class BamlAsyncClient:
     def parse_stream(self):
       return self.__llm_stream_parser
     
+    async def ChatAboutCode(self, history: typing.List["types.Message"],message: str,code_files: typing.List["types.File"],package_json: str,
+        baml_options: BamlCallOptions = {},
+    ) -> str:
+        # Check if on_tick is provided
+        if 'on_tick' in baml_options:
+            # Use streaming internally when on_tick is provided
+            stream = self.stream.ChatAboutCode(history=history,message=message,code_files=code_files,package_json=package_json,
+                baml_options=baml_options)
+            return await stream.get_final_response()
+        else:
+            # Original non-streaming code
+            result = await self.__options.merge_options(baml_options).call_function_async(function_name="ChatAboutCode", args={
+                "history": history,"message": message,"code_files": code_files,"package_json": package_json,
+            })
+            return typing.cast(str, result.cast_to(types, types, stream_types, False, __runtime__))
     async def EditCode(self, history: typing.List["types.Message"],feedback: str,code_files: typing.List["types.File"],package_json: str,attached_files: typing.List["types.AttachedFile"],
         baml_options: BamlCallOptions = {},
     ) -> types.CodeChanges:
@@ -130,6 +145,18 @@ class BamlStreamClient:
     def __init__(self, options: DoNotUseDirectlyCallManager):
         self.__options = options
 
+    def ChatAboutCode(self, history: typing.List["types.Message"],message: str,code_files: typing.List["types.File"],package_json: str,
+        baml_options: BamlCallOptions = {},
+    ) -> baml_py.BamlStream[str, str]:
+        ctx, result = self.__options.merge_options(baml_options).create_async_stream(function_name="ChatAboutCode", args={
+            "history": history,"message": message,"code_files": code_files,"package_json": package_json,
+        })
+        return baml_py.BamlStream[str, str](
+          result,
+          lambda x: typing.cast(str, x.cast_to(types, types, stream_types, True, __runtime__)),
+          lambda x: typing.cast(str, x.cast_to(types, types, stream_types, False, __runtime__)),
+          ctx,
+        )
     def EditCode(self, history: typing.List["types.Message"],feedback: str,code_files: typing.List["types.File"],package_json: str,attached_files: typing.List["types.AttachedFile"],
         baml_options: BamlCallOptions = {},
     ) -> baml_py.BamlStream[stream_types.CodeChanges, types.CodeChanges]:
@@ -174,6 +201,13 @@ class BamlHttpRequestClient:
     def __init__(self, options: DoNotUseDirectlyCallManager):
         self.__options = options
 
+    async def ChatAboutCode(self, history: typing.List["types.Message"],message: str,code_files: typing.List["types.File"],package_json: str,
+        baml_options: BamlCallOptions = {},
+    ) -> baml_py.baml_py.HTTPRequest:
+        result = await self.__options.merge_options(baml_options).create_http_request_async(function_name="ChatAboutCode", args={
+            "history": history,"message": message,"code_files": code_files,"package_json": package_json,
+        }, mode="request")
+        return result
     async def EditCode(self, history: typing.List["types.Message"],feedback: str,code_files: typing.List["types.File"],package_json: str,attached_files: typing.List["types.AttachedFile"],
         baml_options: BamlCallOptions = {},
     ) -> baml_py.baml_py.HTTPRequest:
@@ -203,6 +237,13 @@ class BamlHttpStreamRequestClient:
     def __init__(self, options: DoNotUseDirectlyCallManager):
         self.__options = options
 
+    async def ChatAboutCode(self, history: typing.List["types.Message"],message: str,code_files: typing.List["types.File"],package_json: str,
+        baml_options: BamlCallOptions = {},
+    ) -> baml_py.baml_py.HTTPRequest:
+        result = await self.__options.merge_options(baml_options).create_http_request_async(function_name="ChatAboutCode", args={
+            "history": history,"message": message,"code_files": code_files,"package_json": package_json,
+        }, mode="stream")
+        return result
     async def EditCode(self, history: typing.List["types.Message"],feedback: str,code_files: typing.List["types.File"],package_json: str,attached_files: typing.List["types.AttachedFile"],
         baml_options: BamlCallOptions = {},
     ) -> baml_py.baml_py.HTTPRequest:

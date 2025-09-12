@@ -1,6 +1,6 @@
 import "./App.css";
 
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 
 import NewScreen from "./screens/New";
 import Create from "./screens/Create";
@@ -8,6 +8,9 @@ import Navbar from "./components/navbar";
 import styles from "./App.module.scss";
 
 const App: React.FC = () => {
+  const location = useLocation();
+  const isCreatePage = location.pathname === '/create';
+
   const handleLogin = () => {
     // TODO: Implement login logic
     console.log("Login clicked");
@@ -24,12 +27,14 @@ const App: React.FC = () => {
 
   return (
     <div className={`${styles.container} bg-background`}>
-      <Navbar
-        logoSrc="/logo-without-text.png"
-        appName="ADPorts Group Software Builder"
-        onLogin={handleLogin}
-        onRegister={handleRegister}
-      />
+      {!isCreatePage && (
+        <Navbar
+          logoSrc="/logo-without-text.png"
+          appName="ADPorts Group Software Builder"
+          onLogin={handleLogin}
+          onRegister={handleRegister}
+        />
+      )}
       <div className={styles.contentContainer}>
         <Routes>
           <Route path="/" element={<NewScreen />} />

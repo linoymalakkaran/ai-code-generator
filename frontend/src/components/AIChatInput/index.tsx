@@ -1,7 +1,7 @@
 import React, { useState, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowUp, Paperclip, X, FileText, Loader2 } from "lucide-react";
+import { ArrowUp, Paperclip, X, FileText, Loader2, MessageCircle, Code } from "lucide-react";
 import styles from "./AIChatInput.module.scss";
 
 // Generate UUID v4
@@ -37,6 +37,10 @@ export interface AIChatInputProps {
     autoFocus?: boolean;
     submitOnEnter?: boolean;
     className?: string;
+    // Chat mode props
+    showChatModeToggle?: boolean;
+    isChatMode?: boolean;
+    onChatModeToggle?: (isChatMode: boolean) => void;
 }
 
 export const AIChatInput: React.FC<AIChatInputProps> = ({
@@ -54,6 +58,10 @@ export const AIChatInput: React.FC<AIChatInputProps> = ({
     autoFocus = false,
     submitOnEnter = true,
     className = "",
+    // Chat mode props
+    showChatModeToggle = false,
+    isChatMode = false,
+    onChatModeToggle
 }) => {
     const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
     const [isDragging, setIsDragging] = useState(false);
@@ -242,6 +250,19 @@ export const AIChatInput: React.FC<AIChatInputProps> = ({
                             title="Attach files"
                         >
                             <Paperclip size={18} />
+                        </button>
+                    )}
+
+                    {/* Chat Mode Toggle */}
+                    {showChatModeToggle && (
+                        <button
+                            className={`${styles.attachButton} ${isChatMode ? styles.active : ''} gap-1 !w-[60px] !hover:bg-primary`}
+                            onClick={() => onChatModeToggle?.(! isChatMode)}
+                            disabled={disabled}
+                            title={isChatMode ? "Switch to code generation mode" : "Switch to chat mode"}
+                        >
+                             <MessageCircle size={14} /> 
+                             <span className="text-xs">Chat</span>
                         </button>
                     )}
 

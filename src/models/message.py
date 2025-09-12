@@ -21,6 +21,8 @@ class MessageType(Enum):
     UPDATE_FILE = "update_file"
     UPDATE_COMPLETED = "update_completed"
     TAB_SYNC = "tab_sync"
+    CHAT_MODE = "chat_mode"
+    CHAT_RESPONSE = "chat_response"
 
 
 @dataclass
