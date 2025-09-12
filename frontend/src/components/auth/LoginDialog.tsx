@@ -12,16 +12,26 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 
 interface LoginDialogProps {
-  children: React.ReactNode;
+  children?: React.ReactNode;
   onLogin?: (email: string, password: string) => void;
   onAzureLogin?: () => void;
+  /** Controlled open state */
+  open?: boolean;
+  /** Controlled onOpenChange callback */
+  onOpenChange?: (open: boolean) => void;
 }
 
-const LoginDialog: React.FC<LoginDialogProps> = ({ children, onLogin, onAzureLogin }) => {
+const LoginDialog: React.FC<LoginDialogProps> = ({ children, onLogin, onAzureLogin, open, onOpenChange }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [open, setOpen] = useState(false);
+  // Support controlled or uncontrolled open state
+  const [internalOpen, setInternalOpen] = useState(false);
+    const isOpen = open ?? internalOpen;
+    const handleOpenChange = (val: boolean) => {
+      if (onOpenChange) onOpenChange(val);
+      else setInternalOpen(val);
+    };
 
   const handleAzureLogin = async () => {
     setIsLoading(true);
@@ -31,7 +41,7 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ children, onLogin, onAzureLog
       } else {
         console.log("Azure login clicked");
       }
-      setOpen(false);
+        handleOpenChange(false);
     } catch (error) {
       console.error("Azure login error:", error);
     } finally {
@@ -49,7 +59,7 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ children, onLogin, onAzureLog
         await onLogin(email, password);
       }
       // Close dialog on successful login
-      setOpen(false);
+        handleOpenChange(false);
       // Reset form
       setEmail("");
       setPassword("");
@@ -60,8 +70,8 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ children, onLogin, onAzureLog
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    return (
+      <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         {children}
       </DialogTrigger>

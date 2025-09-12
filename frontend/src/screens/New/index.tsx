@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { LoginDialog } from "@/components/auth";
 import { useNavigate } from "react-router-dom";
 import { AIChatInput, type AttachedFile } from "@/components/AIChatInput";
 import styles from "./NewScreen.module.scss";
@@ -13,18 +15,25 @@ const generateUUID = (): string => {
 };
 
 const NewScreen: React.FC = () => {
+  const { user, loginWithEmail, loginWithAzure } = useAuth();
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
+  // Store pending submission if login required
+  const [pending, setPending] = useState<{ message: string; files?: AttachedFile[] } | null>(null);
+  const [showLogin, setShowLogin] = useState(false);
   const handleSubmit = async (message: string, files?: AttachedFile[]) => {
     if (!message.trim() && (!files || files.length === 0)) return;
-
+    // If not authenticated, prompt login and save pending
+    if (!user) {
+      setPending({ message, files });
+      setShowLogin(true);
+      return;
+    }
     setIsLoading(true);
-    
     try {
       const sessionId = generateUUID();
-      
       // Convert files to base64 for transmission if they exist
       let fileData: any[] = [];
       if (files && files.length > 0) {
@@ -49,11 +58,11 @@ const NewScreen: React.FC = () => {
       }
 
       navigate(`/create?session_id=${sessionId}`, {
-        state: { 
-          initialPrompt: message, 
+        state: {
+          initialPrompt: message,
           session_id: sessionId,
           attachedFiles: fileData
-        },
+        }
       });
     } catch (error) {
       console.error('Error processing submission:', error);
@@ -63,7 +72,24 @@ const NewScreen: React.FC = () => {
   };
 
   return (
-    <div className={`${styles.outer} flex flex-row items-center flex-1`}>
+    <>
+      <LoginDialog
+        open={showLogin}
+        onOpenChange={setShowLogin}
+        onLogin={async (email, password) => {
+          await loginWithEmail(email, password);
+          setShowLogin(false);
+          if (pending) {
+            handleSubmit(pending.message, pending.files);
+            setPending(null);
+          }
+        }}
+        onAzureLogin={async () => await loginWithAzure()}
+      >
+        {/* No trigger; controlled modal */}
+        <div />
+      </LoginDialog>
+      <div className={`${styles.outer} flex flex-row items-center flex-1`}>
       <div className={`${styles.centerColumn} flex flex-col flex-1`}>
         <div className={`${styles.logoTitleGroup} flex flex-col gap-2`}>
           <img src="src/assets/logo-without-text.png" width={96} className="bg-primary p-2 rounded-lg" />
@@ -88,6 +114,7 @@ const NewScreen: React.FC = () => {
         </div>
       </div>
     </div>
+  </>
   );
 };
 

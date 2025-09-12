@@ -1,7 +1,7 @@
 import React from "react";
 import { Sender, MessageType } from "../../types/messages";
 import styles from "./CreateScreen.module.scss";
-import { Heart, Image as ImageIcon, FileText, Loader2 } from "lucide-react";
+import { Image as ImageIcon, FileText, Loader2 } from "lucide-react";
 
 interface ChatHistoryProps {
   messages: any[];

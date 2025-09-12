@@ -2,6 +2,8 @@
 Main application factory using Factory Pattern and Dependency Injection.
 """
 import sys
+from dotenv import load_dotenv
+load_dotenv()
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,6 +16,7 @@ sys.path.insert(0, src_dir)
 
 from routes.session_routes import router as session_router
 from routes.websocket_routes import router as websocket_router
+from routes.auth_routes import router as auth_router
 
 
 class ApplicationFactory:
@@ -36,6 +39,7 @@ class ApplicationFactory:
         # Include routers
         app.include_router(session_router)
         app.include_router(websocket_router)
+        app.include_router(auth_router)
         
         # Add health check endpoints
         ApplicationFactory._add_health_endpoints(app)

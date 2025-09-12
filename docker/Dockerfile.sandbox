@@ -8,7 +8,7 @@ RUN apk add --no-cache git curl
 WORKDIR /app
 
 # Clone the React template and install dependencies
-RUN git clone https://github.com/beam-cloud/react-vite-shadcn-ui.git . && \
+RUN git clone https://github.com/amrarnous/adp0-sandbox-template . && \
     rm -f pnpm-lock.yaml && \
     npm install && \
     npm install @tanstack/react-query react-router-dom recharts sonner zod react-hook-form @hookform/resolvers date-fns uuid

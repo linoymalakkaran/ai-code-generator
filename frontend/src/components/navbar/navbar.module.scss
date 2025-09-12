@@ -6,9 +6,7 @@
   width: 100%;
   background: var(--primary);
   backdrop-filter: blur(10px);
-
 }
-
 .container {
   max-width: 1200px;
   margin: 0 auto;
@@ -143,6 +141,13 @@
   @media (max-width: 768px) {
     display: none; // Hide desktop auth buttons on mobile
   }
+}
+
+/* Welcome text next to avatar when logged in */
+.welcomeText {
+  font-size: 0.875rem;
+  color: #374151;
+  margin-left: 0.5rem;
 }
 
 .loginButton {

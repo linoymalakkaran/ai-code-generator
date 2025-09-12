@@ -1031,7 +1031,6 @@ const Create = () => {
           </div>
         ) : (
           <>
-            <Heart size={64} />
             <div className={`${styles.connectTitle} text-muted-foreground`} style={{ marginTop: "24px" }}>
               Connect to start building
             </div>

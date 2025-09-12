@@ -2,6 +2,8 @@ import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "../ui/button";
 import { LoginDialog, RegisterDialog } from "../auth";
+import { useAuth } from "@/context/AuthContext";
+import { Avatar, AvatarFallback } from "../ui/avatar";
 import styles from "./navbar.module.scss";
 
 interface DemoLink {
@@ -19,6 +21,10 @@ interface NavbarProps {
   onAzureLogin?: () => void;
   onRegister?: (name: string, email: string, password: string) => void;
   onAzureRegister?: () => void;
+  /** Show Create page link */
+  showCreate?: boolean;
+  /** Show Sessions page link */
+  showSessions?: boolean;
 }
 
 const defaultDemoLinks: DemoLink[] = [
@@ -38,10 +44,13 @@ const Navbar: React.FC<NavbarProps> = ({
   onLogin,
   onAzureLogin,
   onRegister,
-  onAzureRegister
+  onAzureRegister,
+  showCreate = false,
+  showSessions = false
 }) => {
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+  const { user } = useAuth();
 
   const isActiveLink = (href: string) => {
     return location.pathname === href;
@@ -103,43 +112,62 @@ const Navbar: React.FC<NavbarProps> = ({
           </Link>
         </div>
 
-        {/* Demo Navigation Links */}
+        {/* Navigation Links */}
         <div className={styles.navigation}>
           {demoLinks.map((link, index) => (
             <Link
               key={index}
               to={link.href}
-              className={`${styles.navLink} ${
-                isActiveLink(link.href) ? styles.active : ''
-              }`}
+              className={`${styles.navLink} ${isActiveLink(link.href) ? styles.active : ''}`}
               title={link.description}
             >
               {link.label}
             </Link>
           ))}
+          {showCreate && (
+            <Link
+              to="/create"
+              className={`${styles.navLink} ${isActiveLink('/create') ? styles.active : ''}`}
+            >
+              Create
+            </Link>
+          )}
+          {showSessions && (
+            <Link
+              to="/sessions"
+              className={`${styles.navLink} ${isActiveLink('/sessions') ? styles.active : ''}`}
+            >
+              Sessions
+            </Link>
+          )}
         </div>
 
-        {/* Authentication Buttons */}
-        <div className={styles.authButtons}>
-          <LoginDialog onLogin={onLogin} onAzureLogin={onAzureLogin}>
-            <Button
-              variant="ghost"
-              size="sm"
-              className={styles.loginButton}
-            >
-              Login
-            </Button>
-          </LoginDialog>
-          <RegisterDialog onRegister={onRegister} onAzureRegister={onAzureRegister}>
-            <Button
-              variant="default"
-              size="sm"
-              className={`${styles.registerButton} hover:shadow-lg`}
-            >
-              Register
-            </Button>
-          </RegisterDialog>
-        </div>
+        {/* Authentication or User Info */}
+        {!user ? (
+          <div className={styles.authButtons}>
+            <LoginDialog onLogin={onLogin} onAzureLogin={onAzureLogin}>
+              <Button variant="ghost" size="sm" className={styles.loginButton}>
+                Login
+              </Button>
+            </LoginDialog>
+            <RegisterDialog onRegister={onRegister} onAzureRegister={onAzureRegister}>
+              <Button variant="default" size="sm" className={`${styles.registerButton} hover:shadow-lg`}>
+                Register
+              </Button>
+            </RegisterDialog>
+          </div>
+        ) : (
+          <div className={styles.authButtons}>
+            <Avatar>
+              <AvatarFallback className="text-xl">
+                {(user.user_metadata?.name?.[0] || user.email?.[0] || "").toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <span className={styles.welcomeText}>
+              Welcome {user.user_metadata?.name || user.email}
+            </span>
+          </div>
+        )}
 
         {/* Mobile Menu Button */}
         <button 
@@ -246,4 +274,4 @@ const Navbar: React.FC<NavbarProps> = ({
   );
 };
 
-export default Navbar; 
+export default Navbar;

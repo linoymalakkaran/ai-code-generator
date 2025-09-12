@@ -10,7 +10,11 @@ services:
       - "8000:8000"
     environment:
       - GOOGLE_API_KEY=AIzaSyC8Tak6Mr4gfLRbEfY8bke_BI0vClRHv5E
-     
+      - SUPABASE_URL=https://hevbbsushbmmrhzmsrmz.supabase.co
+      - SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhldmJic3VzaGJtbXJoem1zcm16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc2NTE2NDgsImV4cCI6MjA3MzIyNzY0OH0.wTgmluV1DSjgjJAsdBkkC4jAn5V8gAXYedKMmHcuD98
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ../src:/app/src
@@ -27,6 +31,7 @@ services:
       - "5173:5173"
     environment:
       - VITE_APP_SERVER_URL=http://localhost:8000
+      - VITE_API_BASE_URL=http://localhost:8000
     volumes:
       - ../frontend/src:/app/src
       - ../frontend/public:/app/public
@@ -36,6 +41,8 @@ services:
 networks:
   adp-network:
     driver: bridge
+    driver_opts:
+      com.docker.network.enable_ipv6: "false"
 
 volumes:
   docker_sock:

@@ -1,0 +1,12 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Run migrations via psql",
+			"type": "shell",
+			"command": "psql \"$SUPABASE_URL\" -c \"\\i db/migrations/001_create_sessions_and_chats.sql\" -c \"\\i db/migrations/002_enable_rls_policies.sql\"",
+			"problemMatcher": [],
+			"group": "none"
+		}
+	]
+}

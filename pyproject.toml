@@ -8,6 +8,8 @@ dependencies = [
     "baml-py==0.90.2",
     "beta9>=0.1.207",
     "fastmcp==2.9.0",
+    "python-dotenv>=1.1.0",
+    "supabase-py>=1.0.0",
 ]
 
 [tool.ruff]

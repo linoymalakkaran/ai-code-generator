@@ -1,4 +1,5 @@
 import "./index.css";
+import { AuthProvider } from "./context/AuthContext";
 
 import App from "./App";
 import { BrowserRouter } from "react-router-dom";
@@ -9,9 +10,11 @@ import { createRoot } from "react-dom/client";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
-      <ThemeProvider defaultTheme="light">
-        <App />
-      </ThemeProvider>
+      <AuthProvider>
+        <ThemeProvider defaultTheme="light">
+          <App />
+        </ThemeProvider>
+      </AuthProvider>
     </BrowserRouter>
   </StrictMode>
 );

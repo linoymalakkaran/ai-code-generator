@@ -4,7 +4,7 @@ FastAPI routes for session management.
 import sys
 import os
 from datetime import datetime
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Response, Depends
 
 # Add project root to path for imports
 project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -14,23 +14,29 @@ sys.path.insert(0, src_dir)
 
 from services.agent_service import AgentService
 from docker_tools import DockerSandboxManager
+from dependencies.auth import get_current_user
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
 
 @router.get("")
-async def list_sessions():
-    """Get list of all sessions."""
+async def list_sessions(
+    current_user=Depends(get_current_user)
+):
+    """Get list of all sessions for the authenticated user."""
     agent = AgentService()
-    sessions = agent.session_manager.list_sessions()
+    sessions = agent.session_manager.list_sessions(user_id=current_user.id)
     return {"sessions": sessions}
 
 
 @router.get("/{session_id}")
-async def get_session(session_id: str):
-    """Get specific session information."""
+async def get_session(
+    session_id: str,
+    current_user=Depends(get_current_user)
+):
+    """Get specific session information for the authenticated user."""
     agent = AgentService()
-    session_data = agent.session_manager.load_session(session_id)
+    session_data = agent.session_manager.load_session(session_id, user_id=current_user.id)
     
     if not session_data:
         return {"error": "Session not found"}, 404
@@ -39,7 +45,10 @@ async def get_session(session_id: str):
 
 
 @router.get("/{session_id}/history")
-async def get_session_history(session_id: str):
+async def get_session_history(
+    session_id: str,
+    current_user=Depends(get_current_user)
+):
     """Get chat history for a session."""
     agent = AgentService()
     
@@ -51,7 +60,10 @@ async def get_session_history(session_id: str):
 
 
 @router.get("/{session_id}/container")
-async def get_session_container(session_id: str):
+async def get_session_container(
+    session_id: str,
+    current_user=Depends(get_current_user)
+):
     """Get container information for a session."""
     agent = AgentService()
     container_data = agent.session_manager.get_container_data(session_id)
@@ -71,7 +83,10 @@ async def get_session_container(session_id: str):
 
 
 @router.get("/{session_id}/download")
-async def download_project(session_id: str):
+async def download_project(
+    session_id: str,
+    current_user=Depends(get_current_user)
+):
     """Download project as ZIP file directly from Docker container."""
     print(f"📥 Download request for session: {session_id}")
     
