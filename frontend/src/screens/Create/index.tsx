@@ -1,28 +1,18 @@
-import {
-  ComputerIcon,
-  ExternalLink,
-  Heart,
-  Loader2,
-  PhoneIcon,
-  Play,
-  RotateCcw,
-  TabletIcon,
-  Code,
-  Eye,
-  Download,
-  FileText,
-  Image as ImageIcon,
-} from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { MessageType, Sender } from "../../types/messages";
-import { useCallback, useEffect, useRef, useState } from "react";
-
-import { APP_CONFIG } from "../../config/app";
-import type { Message } from "../../types/messages";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useMessageBus } from "../../hooks/useMessageBus";
+import { APP_CONFIG } from "../../config/app";
+import type { Message } from "../../types/messages";
 import { CodeViewer } from "@/components/CodeViewer";
 import { CreateChatInput } from "@/components/CreateChatInput";
 import { type AttachedFile as AIChatAttachedFile } from "@/components/AIChatInput";
+import Sidebar from "./Sidebar";
+import ChatHistory from "./ChatHistory";
+import MainContent from "./MainContent";
+import IframeArea from "./IframeArea";
+import BottomBar from "./BottomBar";
+import { ComputerIcon, ExternalLink, Heart, Loader2, PhoneIcon, Play, RotateCcw, TabletIcon, Code, Eye, Download } from "lucide-react";
 import styles from "./CreateScreen.module.scss";
 
 const DEVICE_SPECS = {
@@ -751,7 +741,12 @@ const Create = () => {
 
   return (
     <div className={styles.pageContainer}>
-      <div className={styles.sidebar} style={{ width: `${sidebarWidth}px` }}>
+      <Sidebar
+        sidebarWidth={sidebarWidth}
+        setSidebarWidth={setSidebarWidth}
+        isResizing={isResizing}
+        setIsResizing={setIsResizing}
+      >
         <div className={`${styles.appHeader} pb-4 px-0 border-b border-border`}>
           <div className="flex flex-row items-center gap-2">
             <img src="src/assets/logo-without-text.png" className="bg-primary p-2 rounded-lg" width='40' />
@@ -761,95 +756,7 @@ const Create = () => {
             </div>
           </div>
         </div>
-
-        <div className={styles.chatHistory} ref={chatHistoryRef}>
-          {messages
-            .filter(
-              (msg) =>
-                msg.data.text &&
-                typeof msg.data.text === "string" &&
-                msg.data.text.trim()
-            )
-            .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0))
-            .map((msg, index) => (
-              <div
-                key={msg.id || `msg-${index}-${msg.timestamp || Date.now()}`}
-                className={`${styles.messageContainer} ${msg.data.sender === Sender.USER ? styles.isUser : styles.isBot}`}
-              >
-                <div
-                  className={styles.messageBubble}
-                >
-                  <p
-                    style={{
-                      whiteSpace: "pre-wrap",
-                      wordBreak: "break-word",
-                      margin: 0,
-                      fontSize: "14px",
-                    }}
-                  >
-                    {String(msg.data.text || "")}
-                  </p>
-                  {msg.data.attachedFiles && msg.data.attachedFiles.length > 0 && (
-                    <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "4px" }}>
-                      {msg.data.attachedFiles.map((file: any, fileIndex: number) => (
-                        <div
-                          key={fileIndex}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            padding: "8px",
-                            backgroundColor: msg.data.sender === Sender.USER 
-                              ? "hsl(var(--primary) / 0.1)" 
-                              : "hsl(var(--muted) / 0.5)",
-                            borderRadius: "4px",
-                            fontSize: "12px",
-                            border: `1px solid ${msg.data.sender === Sender.USER 
-                              ? "hsl(var(--primary) / 0.2)" 
-                              : "hsl(var(--border))"}`,
-                          }}
-                        >
-                          {file.type.startsWith("image/") ? (
-                            <>
-                              <ImageIcon size={16} />
-                              <span>{file.name}</span>
-                              <img
-                                src={`data:${file.type};base64,${file.data}`}
-                                alt={file.name}
-                                style={{
-                                  maxWidth: "100px",
-                                  maxHeight: "100px",
-                                  objectFit: "cover",
-                                  borderRadius: "4px",
-                                  marginLeft: "auto",
-                                }}
-                              />
-                            </>
-                          ) : (
-                            <>
-                              <FileText size={16} />
-                              <span>{file.name}</span>
-                              <span style={{ marginLeft: "auto", opacity: 0.7 }}>
-                                {(file.size / 1024).toFixed(1)} KB
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {msg.data.isStreaming && (
-                    <div className={styles.typingIndicator}>
-                      <div className={styles.typingDot} />
-                      <div className={styles.typingDot} />
-                      <div className={styles.typingDot} />
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-        </div>
-
+        <ChatHistory messages={messages} chatHistoryRef={chatHistoryRef} />
         <div className={styles.chatInputContainer}>
           <CreateChatInput
             value={inputValue}
@@ -862,11 +769,9 @@ const Create = () => {
             onChatModeToggle={setIsChatMode}
           />
         </div>
-      </div>
-
+      </Sidebar>
       <div className={styles.resizeHandle} onMouseDown={() => setIsResizing(true)} />
-
-      <div className={`${styles.mainContent} ${!!iframeUrl ? styles.hasIframe : ''} bg-card`}>
+      <MainContent hasIframe={!!iframeUrl}>
         {isConnected ? (
           <div className={styles.iframeContainer}>
             <div className={styles.urlBarContainer}>
@@ -892,7 +797,7 @@ const Create = () => {
                 <ExternalLink size={16} />
               </a>
             </div>
-            <div className={styles.iframeArea}>
+            <IframeArea>
               {currentView === "code" ? (
                 isLoadingCode ? (
                   <div className={styles.iframeErrorContainer}>
@@ -916,17 +821,11 @@ const Create = () => {
                       }));
                     }}
                     onSave={(files) => {
-                      // Send updated files to backend
                       try {
-                        console.log('Files being saved:', files);
-                        console.log('File paths:', Object.keys(files));
-                        console.log('File count:', Object.keys(files).length);
-
                         send(MessageType.SAVE_FILES, {
                           files: files,
                           session_id: sessionId,
                         });
-                        console.log('Saving files to Docker:', Object.keys(files).length, 'files');
                       } catch (error) {
                         console.error('Failed to save files:', error);
                       }
@@ -1039,8 +938,8 @@ const Create = () => {
                   )}
                 </>
               )}
-            </div>
-            <div className={styles.bottomBar}>
+            </IframeArea>
+            <BottomBar>
               <div className={styles.toggleGroup}>
                 <button className={`${styles.toggleButton} ${currentView === "preview" ? styles.active : ''}`}
                   disabled={
@@ -1127,34 +1026,20 @@ const Create = () => {
                   )}
                   {isDownloading ? 'Downloading...' : 'Download'}
                 </button>
-                {/* <button className={styles.deployButton}
-                  disabled={
-                    !iframeUrl ||
-                    !iframeReady ||
-                    isUpdateInProgress ||
-                    !initCompleted
-                  }
-                >
-                  Deploy
-                </button> */}
               </div>
-            </div>
+            </BottomBar>
           </div>
         ) : (
           <>
             <Heart size={64} />
-            <div className={`${styles.connectTitle} text-muted-foreground`}
-              style={{ marginTop: "24px" }}
-            >
+            <div className={`${styles.connectTitle} text-muted-foreground`} style={{ marginTop: "24px" }}>
               Connect to start building
             </div>
-
             {error && (
               <div className={`${styles.errorMessage} text-destructive`}>
                 <div className={styles.errorText}>Error: {error}</div>
               </div>
             )}
-
             <div className={styles.checklist}>
               <div className={styles.checklistItem}>
                 <Play size={16} />
@@ -1166,14 +1051,12 @@ const Create = () => {
               </div>
               <div className={styles.checklistItem}>
                 <Play size={16} />
-                <div className={styles.checklistText}>
-                  Select specific elements to modify
-                </div>
+                <div className={styles.checklistText}>Select specific elements to modify</div>
               </div>
             </div>
           </>
         )}
-      </div>
+      </MainContent>
     </div>
   );
 };
