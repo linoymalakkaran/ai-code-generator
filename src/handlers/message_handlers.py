@@ -38,14 +38,18 @@ class InitHandler(MessageHandler):
         **kwargs
     ) -> Optional[Dict[str, Any]]:
         print(f"🚀 Processing INIT message for session: {session_id}")
-        exists = await self.agent_service.init(session_id)
+        user_id = message_data.get("user_id")
+        jwt_token = message_data.get("jwt_token")
+        
+        # Initialize session with user authentication context
+        exists = await self.agent_service.init(session_id, user_id, jwt_token=jwt_token)
         data = self.agent_service.get_session_data(session_id)
         data["exists"] = exists
         data["connection_count"] = self.connection_manager.get_session_connection_count(session_id)
         
         # Add chat history to the response for existing sessions
         if exists:
-            chat_history = self.agent_service.session_manager.get_chat_history(session_id)
+            chat_history = self.agent_service.session_manager.get_chat_history(session_id, user_id)
             data["chat_history"] = chat_history
             print(f"📖 Loaded {len(chat_history)} messages from session history")
         else:
@@ -107,6 +111,7 @@ class UserHandler(MessageHandler):
             session_id=session_id,
             feedback=user_text,
             attached_files=attached_files,
+            user_id=message_data.get("user_id")
         ):
             print(f"📤 Sending response to session {session_id}: {response}")
             success = await self.connection_manager.send_message(response, session_id)
@@ -155,6 +160,7 @@ class ChatHandler(MessageHandler):
             session_id=session_id,
             message=user_text,
             attached_files=attached_files,
+            user_id=message_data.get("user_id")
         ):
             print(f"💬 Sending chat response to session {session_id}: {response}")
             success = await self.connection_manager.send_message(response, session_id)

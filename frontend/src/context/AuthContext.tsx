@@ -8,7 +8,9 @@ interface AuthContextValue {
   registerWithEmail: (name: string, email: string, password: string) => Promise<void>;
   loginWithAzure: () => Promise<void>;
   signOut: () => Promise<void>;
+  getToken: () => string | null;
 }
+
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -117,8 +119,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const getToken = (): string | null => {
+    return localStorage.getItem('access_token');
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loginWithEmail, registerWithEmail, loginWithAzure, signOut }}>
+    <AuthContext.Provider value={{ user, loginWithEmail, registerWithEmail, loginWithAzure, signOut, getToken }}>
       {children}
     </AuthContext.Provider>
   );

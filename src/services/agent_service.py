@@ -20,6 +20,8 @@ from baml_client.types import Message as ConvoMessage
 
 from tools import create_app_environment, edit_code, load_code, create_project_zip
 from session_manager import SessionManager
+from factories.session_factory import SessionManagerFactory
+from interfaces.session_interfaces import SessionManagerComposite
 from models.message import Message, MessageType
 from services.multimodal_service import MultimodalService
 
@@ -29,27 +31,45 @@ logger = logging.getLogger(__name__)
 class AgentService:
     """Service class for handling AI agent operations."""
     
-    def __init__(self):
+    def __init__(self, session_manager: SessionManagerComposite = None):
+        """Initialize AgentService with dependency injection for session manager."""
         self.model_client: BamlSyncClient = b
         self.session_data: Dict[str, Dict] = {}  # map of session -> session_data
         self.history: List[Dict] = []
-        self.session_manager = SessionManager()
+        self.session_manager = session_manager or SessionManagerFactory.create_session_manager()
+        print(f"🔧 AgentService initialized with {SessionManagerFactory.get_session_manager_type(self.session_manager)} session manager")
 
-    async def init(self, session_id: str) -> bool:
+    async def init(self, session_id: str, user_id: str = None, jwt_token: str = None) -> bool:
         """Initialize a session and its environment."""
-        print(f"🚀 AgentService.init called for session: {session_id}")
-        exists = await self.create_app_environment(session_id)
+        print(f"🚀 AgentService.init called for session: {session_id}, user: {user_id}")
+        
+        if not user_id:
+            print(f"❌ Cannot initialize session {session_id} without authenticated user")
+            raise ValueError("User authentication required for session initialization")
+        
+        # Store JWT token for RLS operations if provided
+        if jwt_token:
+            print(f"🔐 JWT token provided for session {session_id}")
+            # Create a user-authenticated session manager if JWT token is available
+            from factories.session_factory import SessionManagerFactory
+            self.session_manager = SessionManagerFactory.create_session_manager(user_jwt_token=jwt_token)
+        
+        exists = await self.create_app_environment(session_id, user_id)
         print(f"✅ AgentService.init completed for session: {session_id}, exists: {exists}")
         return exists
 
-    async def create_app_environment(self, session_id: str) -> bool:
+    async def create_app_environment(self, session_id: str, user_id: str = None) -> bool:
         """Create or restore app environment for a session."""
-        print(f"🐳 Creating app environment for session: {session_id}")
+        print(f"🐳 Creating app environment for session: {session_id}, user: {user_id}")
+        
+        if not user_id:
+            print(f"❌ Cannot create app environment for session {session_id} without authenticated user")
+            raise ValueError("User authentication required for app environment creation")
         
         # Check if session already exists
-        if self.session_manager.session_exists(session_id):
+        if self.session_manager.session_exists(session_id, user_id):
             print(f"📖 Loading existing session: {session_id}")
-            session_data = self.session_manager.load_session(session_id)
+            session_data = self.session_manager.load_session(session_id, user_id)
             
             if session_data:
                 container_data = session_data.get("container_data", {})
@@ -72,7 +92,7 @@ class AgentService:
                             print(f"🔄 Restarted existing container {container_id}")
                             container_data["url"] = url_or_error
                             self.session_data[session_id] = container_data
-                            self.session_manager.update_container_data(session_id, container_data)
+                            self.session_manager.update_container_data(session_id, container_data, user_id)
                             return True
                         else:
                             print(f"❌ Failed to restart container {container_id}: {url_or_error}")
@@ -84,8 +104,8 @@ class AgentService:
             container_data = create_app_environment()
             self.session_data[session_id] = container_data
             
-            # Save session data
-            self.session_manager.create_session(session_id, container_data)
+            # Save session data - user_id is guaranteed to exist at this point
+            self.session_manager.create_session(session_id, user_id, container_data)
             
             print(f"✅ Environment created for session: {session_id}")
             return False
@@ -111,23 +131,27 @@ class AgentService:
         print(f"✅ edit_code result: {result}")
         return result
 
-    async def add_to_history(self, session_id: str, user_feedback: str, agent_plan: str):
+    async def add_to_history(self, session_id: str, user_feedback: str, agent_plan: str, user_id: str = None):
         """Add interaction to session history."""
-        print(f"📝 Adding to history for session {session_id}")
+        print(f"📝 Adding to history for session {session_id}, user: {user_id}")
+        
+        if not user_id:
+            print(f"❌ Cannot add to history for session {session_id} without authenticated user")
+            raise ValueError("User authentication required for chat history")
         
         # Add to session-specific persistent storage
-        self.session_manager.add_to_chat_history(session_id, "user", user_feedback, "user_feedback")
-        self.session_manager.add_to_chat_history(session_id, "assistant", agent_plan, "agent_plan")
+        self.session_manager.add_to_chat_history(session_id, user_id, "user", user_feedback, "user_feedback")
+        self.session_manager.add_to_chat_history(session_id, user_id, "assistant", agent_plan, "agent_plan")
         
         # Also keep in memory for current session (for compatibility)
         self.history.append({"role": "user", "content": user_feedback})
         self.history.append({"role": "assistant", "content": agent_plan})
 
-    def get_history(self, session_id: Optional[str] = None) -> List[ConvoMessage]:
+    def get_history(self, session_id: Optional[str] = None, user_id: str = None) -> List[ConvoMessage]:
         """Get conversation history for a session."""
         if session_id:
             # Get session-specific history from persistent storage
-            chat_history = self.session_manager.get_chat_history(session_id)
+            chat_history = self.session_manager.get_chat_history(session_id, user_id)
             return [
                 ConvoMessage(role=msg["role"], content=msg["content"])
                 for msg in chat_history
@@ -144,9 +168,17 @@ class AgentService:
         self, 
         session_id: str, 
         feedback: str, 
-        attached_files: Optional[List] = None
+        attached_files: Optional[List] = None,
+        user_id: str = None
     ) -> AsyncGenerator[Dict, None]:
         """Process user feedback and generate AI responses."""
+        if not user_id:
+            yield Message.new(MessageType.ERROR, {
+                "error": "Authentication required",
+                "message": "Please login to continue"
+            }).to_dict()
+            return
+            
         yield Message.new(MessageType.UPDATE_IN_PROGRESS, {}).to_dict()
 
         try:
@@ -257,7 +289,7 @@ class AgentService:
                             id=plan_msg_id,
                             session_id=session_id,
                         ).to_dict()
-                        await self.add_to_history(session_id, feedback, plan_text)
+                        await self.add_to_history(session_id, feedback, plan_text, user_id)
                         sent_plan = True
                     
                     # Process files immediately as they arrive
@@ -330,7 +362,7 @@ class AgentService:
                             id=plan_msg_id,
                             session_id=session_id,
                         ).to_dict()
-                        await self.add_to_history(session_id, feedback, plan_text)
+                        await self.add_to_history(session_id, feedback, plan_text, user_id)
                         sent_plan = True
                     
                     # Handle files from direct result
@@ -433,9 +465,17 @@ class AgentService:
         self, 
         session_id: str, 
         message: str, 
-        attached_files: Optional[List] = None
+        attached_files: Optional[List] = None,
+        user_id: str = None
     ) -> AsyncGenerator[Dict, None]:
         """Handle chat mode messages without code generation."""
+        if not user_id:
+            yield Message.new(MessageType.ERROR, {
+                "error": "Authentication required",
+                "message": "Please login to continue"
+            }).to_dict()
+            return
+            
         yield Message.new(MessageType.UPDATE_IN_PROGRESS, {}).to_dict()
 
         try:
@@ -469,7 +509,7 @@ class AgentService:
             )
             
             # Add to history
-            await self.add_to_history(session_id, message, chat_response)
+            await self.add_to_history(session_id, message, chat_response, user_id)
             
             # Send response
             yield Message.new(

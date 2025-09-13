@@ -26,7 +26,8 @@ class ConnectionManager:
 
     async def connect(self, websocket: WebSocket, session_id: str) -> str:
         """Connect a WebSocket to a session and return connection ID."""
-        await websocket.accept()
+        # Note: WebSocket is already accepted by FastAPI during authentication
+        # No need to call websocket.accept() again as it causes ASGI protocol violation
         
         # Generate unique connection ID for this tab
         connection_id = str(uuid.uuid4())

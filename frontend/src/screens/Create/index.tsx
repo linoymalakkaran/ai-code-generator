@@ -14,6 +14,8 @@ import IframeArea from "./IframeArea";
 import BottomBar from "./BottomBar";
 import { ComputerIcon, ExternalLink, Heart, Loader2, PhoneIcon, Play, RotateCcw, TabletIcon, Code, Eye, Download } from "lucide-react";
 import styles from "./CreateScreen.module.scss";
+import { useAuth } from "../../context/AuthContext";
+import LoginDialog from "../../components/auth/LoginDialog";
 
 const DEVICE_SPECS = {
   mobile: { width: 390, height: 844 },
@@ -22,6 +24,44 @@ const DEVICE_SPECS = {
 };
 
 const Create = () => {
+  const { user, getToken, loginWithEmail, loginWithAzure } = useAuth();
+  const authToken = getToken();
+  
+  // State for login dialog
+  const [showLoginDialog, setShowLoginDialog] = useState(!user || !authToken);
+  
+  // Enforce authentication - users must be logged in to access this page
+  if (!user || !authToken) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <LoginDialog 
+          open={showLoginDialog} 
+          onOpenChange={setShowLoginDialog}
+          onLogin={async (email: string, password: string) => {
+            try {
+              await loginWithEmail(email, password);
+              setShowLoginDialog(false);
+            } catch (error) {
+              console.error('Login failed:', error);
+            }
+          }}
+          onAzureLogin={async () => {
+            try {
+              await loginWithAzure();
+            } catch (error) {
+              console.error('Azure login failed:', error);
+            }
+          }}
+        >
+          <div className="text-center">
+            <h2 className="text-xl font-semibold mb-4">Authentication Required</h2>
+            <p className="mb-4">Please login to access this page.</p>
+          </div>
+        </LoginDialog>
+      </div>
+    );
+  }
+  
   const [inputValue, setInputValue] = useState("");
   const [sidebarWidth, setSidebarWidth] = useState(400);
   const [isResizing, setIsResizing] = useState(false);
@@ -455,7 +495,7 @@ const Create = () => {
 
   const { isConnected, error, connect, send } = useMessageBus({
     wsUrl: APP_CONFIG.WS_URL,
-    token: APP_CONFIG.TOKEN,
+    token: authToken || '',  // Pass empty string if no token
     sessionId: sessionId,
     handlers: messageHandlers,
     onConnect: () => {

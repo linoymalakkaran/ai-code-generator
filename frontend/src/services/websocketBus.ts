@@ -23,10 +23,16 @@ export class WebSocketBus {
   }
 
   private websocketUrl(): string {
-    // For local Docker setup, we don't need authentication
-    // The URL should include session ID in the path
+    // Include authentication token in query parameters
     const sessionId = this.config.sessionId || 'default';
-    return `${this.config.url}/${sessionId}`;
+    const baseUrl = `${this.config.url}/${sessionId}`;
+    
+    if (this.config.token && this.config.token.trim() !== '') {
+      return `${baseUrl}?token=${encodeURIComponent(this.config.token)}`;
+    }
+    
+    // No token provided - this should fail authentication
+    throw new Error('Authentication token is required for websocket connection');
   }
 
   public async connect(): Promise<WebSocket> {
