@@ -678,8 +678,18 @@ const Create = () => {
     try {
       console.log('Downloading project from server...');
 
-      // Make HTTP request to download endpoint
-      const response = await fetch(`${serverUrl}/api/sessions/${sessionId}/download`);
+      // Get authentication token
+      const token = getToken();
+      if (!token) {
+        throw new Error('No authentication token available');
+      }
+
+      // Make HTTP request to download endpoint with authorization header
+      const response = await fetch(`${serverUrl}/api/sessions/${sessionId}/download`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
 
       if (!response.ok) {
         throw new Error(`Download failed: ${response.status} ${response.statusText}`);
@@ -719,7 +729,7 @@ const Create = () => {
     } finally {
       setIsDownloading(false);
     }
-  }, [sessionId]);
+  }, [sessionId, getToken]);
 
   // Load project files when switching to code view
   useEffect(() => {
