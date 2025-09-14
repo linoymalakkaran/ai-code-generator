@@ -220,3 +220,56 @@ async def save_session_screenshot(
         import traceback
         traceback.print_exc()
         return {"error": f"Error saving screenshot: {str(e)}"}, 500
+
+
+@router.delete("/{session_id}")
+async def delete_session(
+    session_id: str,
+    current_user=Depends(get_current_user),
+    agent: AgentService = Depends(get_user_authenticated_agent)
+):
+    """Delete a session and its associated container."""
+    try:
+        print(f"🗑️ Delete request for session: {session_id} by user: {current_user.id}")
+        
+        # Check if session exists for this user
+        if not agent.session_manager.session_exists(session_id, user_id=current_user.id):
+            print(f"❌ Session {session_id} not found for user {current_user.id}")
+            raise HTTPException(status_code=404, detail="Session not found or access denied")
+        
+        # Get session data to find container info
+        session_data = agent.session_manager.load_session(session_id, user_id=current_user.id)
+        
+        if session_data and "latest_result" in session_data:
+            sandbox_id = session_data["latest_result"].get("sandbox_id")
+            if sandbox_id:
+                print(f"🛑 Cleaning up sandbox container: {sandbox_id}")
+                try:
+                    # Clean up the Docker container (stops and removes it)
+                    sandbox_manager = DockerSandboxManager()
+                    cleanup_success = sandbox_manager.cleanup_sandbox(sandbox_id)
+                    if cleanup_success:
+                        print(f"✅ Container {sandbox_id} cleaned up successfully")
+                    else:
+                        print(f"⚠️ Container {sandbox_id} cleanup failed")
+                except Exception as container_error:
+                    print(f"⚠️ Error cleaning up container {sandbox_id}: {container_error}")
+                    # Continue with session deletion even if container cleanup fails
+        
+        # Delete the session from the session manager
+        success = agent.session_manager.delete_session(session_id, user_id=current_user.id)
+        
+        if success:
+            print(f"✅ Session {session_id} deleted successfully")
+            return {"message": "Session deleted successfully", "session_id": session_id}
+        else:
+            print(f"❌ Failed to delete session {session_id}")
+            raise HTTPException(status_code=500, detail="Failed to delete session")
+            
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"❌ Error deleting session {session_id}: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Error deleting session: {str(e)}")
