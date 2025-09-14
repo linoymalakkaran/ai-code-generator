@@ -66,7 +66,12 @@ class AgentService:
             print(f"❌ Cannot create app environment for session {session_id} without authenticated user")
             raise ValueError("User authentication required for app environment creation")
         
-        # Check if session already exists
+        # Check if session already exists in memory first
+        if session_id in self.session_data:
+            print(f"♻️ Session {session_id} already exists in memory")
+            return True
+        
+        # Check if session exists in database
         if self.session_manager.session_exists(session_id, user_id):
             print(f"📖 Loading existing session: {session_id}")
             session_data = self.session_manager.load_session(session_id, user_id)
@@ -76,43 +81,74 @@ class AgentService:
                 container_data = session_data.get("latest_result", {})
                 container_id = container_data.get("sandbox_id")
                 
+                print(f"📋 Session data loaded: {list(session_data.keys())}")
+                print(f"📋 Container data: {list(container_data.keys())}")
+                print(f"📋 Sandbox ID: {container_id}")
+                print(f"📋 Container ID: {container_data.get('container_id')}")
+                
                 if container_id:
                     # Try to restart existing container
                     from docker_tools import DockerSandboxManager
                     sandbox_manager = DockerSandboxManager()
                     
+                    # Use the actual Docker container_id, not sandbox_id
+                    docker_container_id = container_data.get("container_id", container_id)
+                    
                     # Check if container is still running
-                    if sandbox_manager.is_container_running(container_id):
-                        print(f"♻️ Container {container_id} is already running")
+                    if sandbox_manager.is_container_running(docker_container_id):
+                        print(f"♻️ Container {docker_container_id} is already running")
                         self.session_data[session_id] = container_data
                         return True
                     else:
-                        # Try to start existing container
-                        success, url_or_error = sandbox_manager.start_existing_container(container_id)
+                        # Try to start existing container with retry logic
+                        print(f"🔄 Attempting to restart container {docker_container_id}...")
+                        success, url_or_error = sandbox_manager.start_existing_container(docker_container_id)
+                        
                         if success:
-                            print(f"🔄 Restarted existing container {container_id}")
+                            print(f"🔄 Restarted existing container {docker_container_id}")
                             container_data["url"] = url_or_error
                             self.session_data[session_id] = container_data
                             self.session_manager.update_container_data(session_id, container_data, user_id)
                             return True
                         else:
-                            print(f"❌ Failed to restart container {container_id}: {url_or_error}")
-                            # Fall through to create new container
+                            print(f"❌ Failed to restart container {docker_container_id}: {url_or_error}")
+                            
+                            # Try one more time after a short delay
+                            import time
+                            print(f"🔄 Retrying container restart after 2 seconds...")
+                            time.sleep(2)
+                            success, url_or_error = sandbox_manager.start_existing_container(docker_container_id)
+                            
+                            if success:
+                                print(f"🔄 Restarted existing container {docker_container_id} on retry")
+                                container_data["url"] = url_or_error
+                                self.session_data[session_id] = container_data
+                                self.session_manager.update_container_data(session_id, container_data, user_id)
+                                return True
+                            else:
+                                print(f"❌ Failed to restart container {docker_container_id} on retry: {url_or_error}")
+                                # Container couldn't be restarted, but we should still try to use the existing session
+                                # Don't create a new container, just return the existing session data
+                                print(f"⚠️ Using existing session data despite container restart failure")
+                                self.session_data[session_id] = container_data
+                                return True
+                else:
+                    print(f"⚠️ Session exists but no container_id found, creating new container")
+                    # Session exists but no container data, create new container
+            else:
+                print(f"⚠️ Session exists in database but couldn't load data, creating new container")
+                # Session exists but couldn't load data, create new container
         
-        # Create new container if session doesn't exist or container couldn't be restarted
-        if session_id not in self.session_data:
-            print(f"🔧 Session {session_id} creating new environment...")
-            container_data = create_app_environment()
-            self.session_data[session_id] = container_data
-            
-            # Save session data - user_id is guaranteed to exist at this point
-            self.session_manager.create_session(session_id, user_id, container_data)
-            
-            print(f"✅ Environment created for session: {session_id}")
-            return False
-
-        print(f"♻️ Session {session_id} already exists in memory")
-        return True
+        # Create new container only if session doesn't exist in database or has no container data
+        print(f"🔧 Session {session_id} creating new environment...")
+        container_data = create_app_environment()
+        self.session_data[session_id] = container_data
+        
+        # Save session data - user_id is guaranteed to exist at this point
+        self.session_manager.create_session(session_id, user_id, container_data)
+        
+        print(f"✅ Environment created for session: {session_id}")
+        return False
 
     async def load_code(self, session_id: str) -> Dict:
         """Load code from the session's sandbox."""

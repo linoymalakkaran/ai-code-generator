@@ -109,14 +109,16 @@ class CodeManagerService(ICodeManager):
                     # Convert to relative path
                     relative_path = self._convert_to_relative_path(member.path)
                     if not relative_path:
+                        print(f"⚠️ Skipping file with empty relative path: {member.path}")
                         continue
                     
                     # Extract file content
                     file_obj = tar_file.extractfile(member)
                     if file_obj:
                         try:
-                            file_map[relative_path] = file_obj.read().decode('utf-8', errors='ignore')
-                            print(f"📄 Loaded file: {relative_path} ({len(file_map[relative_path])} chars)")
+                            content = file_obj.read().decode('utf-8', errors='ignore')
+                            file_map[relative_path] = content
+                            print(f"📄 Loaded file: {relative_path} ({len(content)} chars)")
                         except Exception as e:
                             print(f"⚠️ Error reading file {relative_path}: {e}")
                             continue
@@ -154,10 +156,24 @@ class CodeManagerService(ICodeManager):
         """Convert container path to relative path"""
         # Remove /app prefix to get relative path for frontend
         relative_path = full_path
-        if relative_path.startswith('app/'):
-            relative_path = relative_path[4:]  # Remove "app/" prefix
         
-        return relative_path if relative_path else ""
+        # Handle different path formats from tar archive
+        if relative_path.startswith('/app/'):
+            relative_path = relative_path[5:]  # Remove "/app/" prefix
+        elif relative_path.startswith('app/'):
+            relative_path = relative_path[4:]  # Remove "app/" prefix
+        elif relative_path.startswith('./app/'):
+            relative_path = relative_path[6:]  # Remove "./app/" prefix
+        
+        # Ensure we don't return empty string for root files
+        if not relative_path:
+            return ""
+        
+        # Add leading slash to match the expected format from the AI
+        if not relative_path.startswith('/'):
+            relative_path = '/' + relative_path
+        
+        return relative_path
     
     def _validate_container_status(self, container, sandbox_id: str):
         """Validate that container is running"""

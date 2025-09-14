@@ -27,8 +27,14 @@ export class WebSocketBus {
     const sessionId = this.config.sessionId || 'default';
     const baseUrl = `${this.config.url}/${sessionId}`;
     
+    console.log('🔗 WebSocket base URL:', baseUrl);
+    console.log('🔗 Session ID:', sessionId);
+    console.log('🔗 Token provided:', !!this.config.token);
+    
     if (this.config.token && this.config.token.trim() !== '') {
-      return `${baseUrl}?token=${encodeURIComponent(this.config.token)}`;
+      const finalUrl = `${baseUrl}?token=${encodeURIComponent(this.config.token)}`;
+      console.log('🔗 Final WebSocket URL:', finalUrl);
+      return finalUrl;
     }
     
     // No token provided - this should fail authentication

@@ -84,15 +84,18 @@ class CodeManagementService(CodeOperationInterface):
                 logger.error(error_msg)
                 return {"status": "error", "message": error_msg}
         
-        # Log files being written
+        # Log files being written and clean content
+        cleaned_code_map = {}
         for path, content in code_map.items():
-            self.logger_utils.log_file_operation("Writing", path, len(content))
+            cleaned_content = self._clean_code_content(content)
+            cleaned_code_map[path] = cleaned_content
+            self.logger_utils.log_file_operation("Writing", path, len(cleaned_content))
         
         try:
-            result = self.sandbox_manager.edit_code(sandbox_id, code_map)
+            result = self.sandbox_manager.edit_code(sandbox_id, cleaned_code_map)
             
             # Process the result
-            return self._process_save_result(sandbox_id, code_map, result)
+            return self._process_save_result(sandbox_id, cleaned_code_map, result)
             
         except Exception as e:
             self.logger_utils.log_operation_failure("Save Code", sandbox_id, e)
@@ -160,6 +163,10 @@ class CodeManagementService(CodeOperationInterface):
         try:
             verification_code_map, _ = self.sandbox_manager.load_code(sandbox_id)
             
+            print(f"🔍 Verification: Expected {len(expected_code_map)} files, loaded {len(verification_code_map)} files")
+            print(f"🔍 Expected files: {list(expected_code_map.keys())}")
+            print(f"🔍 Loaded files: {list(verification_code_map.keys())}")
+            
             verification_results = {}
             all_verified = True
             
@@ -177,10 +184,12 @@ class CodeManagementService(CodeOperationInterface):
                     if not is_match:
                         all_verified = False
                         logger.warning(f"Content mismatch for {path}")
+                        print(f"⚠️ Content mismatch for {path}: expected {len(expected_content)} chars, got {len(actual_content)} chars")
                 else:
                     verification_results[path] = {"found": False}
                     all_verified = False
                     logger.warning(f"File {path} not found after save")
+                    print(f"❌ File {path} not found after save")
             
             return {
                 "all_verified": all_verified,
@@ -258,8 +267,11 @@ class CodeManagementService(CodeOperationInterface):
                         logger.warning(f"Skipping file with invalid path: {file_path}")
                         continue
                     
+                    # Clean up any malformed content (remove backslashes that cause syntax errors)
+                    cleaned_content = self._clean_code_content(content)
+                    
                     # Add to code map for batch editing
-                    code_map[file_path] = content
+                    code_map[file_path] = cleaned_content
             
             # Save the files in the sandbox
             if code_map:
@@ -367,3 +379,21 @@ class CodeManagementService(CodeOperationInterface):
             "file_path": file_path,
             "attempts": max_retries
         }
+
+    def _clean_code_content(self, content: str) -> str:
+        """Clean up malformed code content to prevent syntax errors."""
+        if not content:
+            return content
+        
+        # Remove backslashes that cause JavaScript/TypeScript syntax errors
+        # This fixes issues like: "text",\    author: "name"
+        cleaned = content.replace('",\\', '",')
+        cleaned = cleaned.replace("',\\", "',")
+        
+        # Remove any other problematic backslashes in object literals
+        import re
+        # Fix patterns like: "text",\    field: "value"
+        cleaned = re.sub(r'",\\\s+', '",\n    ', cleaned)
+        cleaned = re.sub(r"',\\\s+", "',\n    ", cleaned)
+        
+        return cleaned
