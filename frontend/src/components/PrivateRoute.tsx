@@ -9,6 +9,12 @@ interface PrivateRouteProps {
 const PrivateRoute: React.FC<PrivateRouteProps> = ({ children }) => {
   const { user } = useAuth();
  
+  // If user is not authenticated, redirect to home page
+  if (!user) {
+    return <Navigate to="/" replace />;
+  }
+ 
+  // If user is authenticated, render the protected component
   return children;
 };
 

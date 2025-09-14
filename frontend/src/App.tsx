@@ -11,7 +11,7 @@ import { useAuth } from './context/AuthContext';
 import styles from "./App.module.scss";
 
 const App: React.FC = () => {
-  const { user, loginWithEmail, registerWithEmail, loginWithAzure } = useAuth();
+  const { loginWithEmail, registerWithEmail, loginWithAzure } = useAuth();
   const location = useLocation();
   const isCreatePage = location.pathname === '/create';
 
@@ -19,8 +19,6 @@ const App: React.FC = () => {
     <div className={`${styles.container} bg-background`}>
       {!isCreatePage && (
         <Navbar
-          showCreate={!!user}
-          showSessions={!!user}
           logoSrc="/logo-without-text.png"
           appName="ADPorts Group Software Builder"
           onLogin={loginWithEmail}
@@ -31,7 +29,12 @@ const App: React.FC = () => {
       )}
       <div className={styles.contentContainer}>
         <Routes>
-          <Route path="/" element={<NewScreen />} />
+          <Route
+            path="/"
+            element={
+              <NewScreen />
+            }
+          />
           <Route
             path="/create"
             element={

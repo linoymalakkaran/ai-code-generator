@@ -6,47 +6,24 @@ import { useAuth } from "@/context/AuthContext";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import styles from "./navbar.module.scss";
 
-interface DemoLink {
-  label: string;
-  href: string;
-  description?: string;
-}
-
 interface NavbarProps {
   logoSrc?: string;
   logoAlt?: string;
   appName?: string;
-  demoLinks?: DemoLink[];
   onLogin?: (email: string, password: string) => void;
   onAzureLogin?: () => void;
   onRegister?: (name: string, email: string, password: string) => void;
   onAzureRegister?: () => void;
-  /** Show Create page link */
-  showCreate?: boolean;
-  /** Show Sessions page link */
-  showSessions?: boolean;
 }
-
-const defaultDemoLinks: DemoLink[] = [
-  {
-    label: "Dashboard",
-    href: "/dashboard",
-    description: "View analytics and insights"
-  },
-
-];
 
 const Navbar: React.FC<NavbarProps> = ({
   logoSrc = "/logo.png",
   logoAlt = "App Logo",
   appName = "ADP Code",
-  demoLinks = defaultDemoLinks,
   onLogin,
   onAzureLogin,
   onRegister,
-  onAzureRegister,
-  showCreate = false,
-  showSessions = false
+  onAzureRegister
 }) => {
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
@@ -97,9 +74,9 @@ const Navbar: React.FC<NavbarProps> = ({
         {/* Logo and App Name */}
         <div className={styles.brand}>
           <Link to="/" className={styles.brandLink}>
-            <img 
-              src={logoSrc} 
-              alt={logoAlt} 
+            <img
+              src={logoSrc}
+              alt={logoAlt}
               width={96}
               height={96}
               className={styles.logo}
@@ -108,39 +85,27 @@ const Navbar: React.FC<NavbarProps> = ({
                 (e.target as HTMLImageElement).style.display = 'none';
               }}
             />
-            <span  className={styles.appName}>{appName}</span>
+            <span className={styles.appName}>{appName}</span>
           </Link>
         </div>
 
-        {/* Navigation Links */}
-        <div className={styles.navigation}>
-          {demoLinks.map((link, index) => (
+        {/* Navigation Links - Only show when user is logged in */}
+        {user && (
+          <div className={styles.navigation}>
             <Link
-              key={index}
-              to={link.href}
-              className={`${styles.navLink} ${isActiveLink(link.href) ? styles.active : ''}`}
-              title={link.description}
+              to="/"
+              className={`${styles.navLink} ${isActiveLink('/') ? styles.active : ''}`}
             >
-              {link.label}
+              Home
             </Link>
-          ))}
-          {showCreate && (
-            <Link
-              to="/create"
-              className={`${styles.navLink} ${isActiveLink('/create') ? styles.active : ''}`}
-            >
-              Create
-            </Link>
-          )}
-          {showSessions && (
             <Link
               to="/sessions"
               className={`${styles.navLink} ${isActiveLink('/sessions') ? styles.active : ''}`}
             >
               Sessions
             </Link>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Authentication or User Info */}
         {!user ? (
@@ -170,7 +135,7 @@ const Navbar: React.FC<NavbarProps> = ({
         )}
 
         {/* Mobile Menu Button */}
-        <button 
+        <button
           className={styles.mobileMenuButton}
           onClick={toggleMobileMenu}
           aria-label="Toggle mobile menu"
@@ -203,70 +168,75 @@ const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Menu Overlay */}
       {isMobileMenuOpen && (
-        <div 
-          className={`${styles.mobileMenuOverlay} ${isMobileMenuOpen ? styles.open : ''}`} 
+        <div
+          className={`${styles.mobileMenuOverlay} ${isMobileMenuOpen ? styles.open : ''}`}
           onClick={closeMobileMenu}
         >
-          <div 
-            className={`${styles.mobileMenu} ${isMobileMenuOpen ? styles.open : ''}`} 
+          <div
+            className={`${styles.mobileMenu} ${isMobileMenuOpen ? styles.open : ''}`}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Mobile Navigation Links */}
-            <div className={styles.mobileNavigation}>
-              {demoLinks.map((link, index) => (
+            {/* Mobile Navigation Links - Only show when user is logged in */}
+            {user && (
+              <div className={styles.mobileNavigation}>
                 <Link
-                  key={index}
-                  to={link.href}
-                  className={`${styles.mobileNavLink} ${
-                    isActiveLink(link.href) ? styles.active : ''
-                  }`}
-                  title={link.description}
+                  to="/"
+                  className={`${styles.mobileNavLink} ${isActiveLink('/') ? styles.active : ''}`}
                   onClick={closeMobileMenu}
                 >
-                  {link.label}
+                  Home
                 </Link>
-              ))}
-            </div>
+                <Link
+                  to="/sessions"
+                  className={`${styles.mobileNavLink} ${isActiveLink('/sessions') ? styles.active : ''}`}
+                  onClick={closeMobileMenu}
+                >
+                  Sessions
+                </Link>
+              </div>
+            )}
 
-            {/* Mobile Authentication Buttons */}
-            <div className={styles.mobileAuthButtons}>
-              <LoginDialog 
-                onLogin={(email, password) => {
-                  if (onLogin) onLogin(email, password);
-                  closeMobileMenu();
-                }}
-                onAzureLogin={() => {
-                  if (onAzureLogin) onAzureLogin();
-                  closeMobileMenu();
-                }}
-              >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={styles.mobileLoginButton}
+            {/* Mobile Authentication Buttons - Only show when user is NOT logged in */}
+            {!user && (
+              <div className={styles.mobileAuthButtons}>
+                <LoginDialog
+                  onLogin={(email, password) => {
+                    if (onLogin) onLogin(email, password);
+                    closeMobileMenu();
+                  }}
+                  onAzureLogin={() => {
+                    if (onAzureLogin) onAzureLogin();
+                    closeMobileMenu();
+                  }}
                 >
-                  Login
-                </Button>
-              </LoginDialog>
-              <RegisterDialog 
-                onRegister={(name, email, password) => {
-                  if (onRegister) onRegister(name, email, password);
-                  closeMobileMenu();
-                }}
-                onAzureRegister={() => {
-                  if (onAzureRegister) onAzureRegister();
-                  closeMobileMenu();
-                }}
-              >
-                <Button
-                  variant="default"
-                  size="sm"
-                  className={styles.mobileRegisterButton}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={styles.mobileLoginButton}
+                  >
+                    Login
+                  </Button>
+                </LoginDialog>
+                <RegisterDialog
+                  onRegister={(name, email, password) => {
+                    if (onRegister) onRegister(name, email, password);
+                    closeMobileMenu();
+                  }}
+                  onAzureRegister={() => {
+                    if (onAzureRegister) onAzureRegister();
+                    closeMobileMenu();
+                  }}
                 >
-                  Register
-                </Button>
-              </RegisterDialog>
-            </div>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    className={styles.mobileRegisterButton}
+                  >
+                    Register
+                  </Button>
+                </RegisterDialog>
+              </div>
+            )}
           </div>
         </div>
       )}
