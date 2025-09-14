@@ -25,8 +25,8 @@ class SessionManagerFactory:
             SessionManagerComposite: Configured session manager instance
         """
         if use_supabase is None:
-            # Check environment variable or default to Supabase if available
-            use_supabase = os.getenv("USE_SUPABASE_SESSIONS", "true").lower() == "true"
+            # Check environment variable or default to file-based for now (to show existing sessions)
+            use_supabase = os.getenv("USE_SUPABASE_SESSIONS", "false").lower() == "true"
             
             # Also check if Supabase credentials are available
             supabase_url = os.getenv("SUPABASE_URL")

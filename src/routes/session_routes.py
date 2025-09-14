@@ -35,7 +35,9 @@ async def list_sessions(
     agent: AgentService = Depends(get_user_authenticated_agent)
 ):
     """Get list of all sessions for the authenticated user."""
+    print(f"📋 API: Listing sessions for user {current_user.id}")
     sessions = agent.session_manager.list_sessions(user_id=current_user.id)
+    print(f"📋 API: Found {len(sessions)} sessions")
     return {"sessions": sessions}
 
 

@@ -269,42 +269,42 @@ class SupabaseSessionManager(SessionManagerComposite):
     def list_sessions(self, user_id: str = None, **kwargs) -> List[Dict[str, Any]]:
         """List all sessions for a user with basic info"""
         if not user_id:
+            print("❌ No user_id provided to list_sessions")
             return []
             
         limit = kwargs.get("limit", 50)
+        print(f"📋 Listing sessions for user {user_id} (limit: {limit})")
+        print(f"📋 User ID type: {type(user_id)}")
+        print(f"📋 User ID value: '{user_id}'")
         
         try:
-            # Get sessions with message counts
-            result = self.supabase.rpc("get_user_sessions_with_counts", {
-                "p_user_id": user_id,
-                "p_limit": limit
-            }).execute()
-            
-            if result.data:
-                return result.data
-            
-            # Fallback: simple session list without message counts
+            # Use direct query instead of RPC function to avoid SQL issues
+            print("🔍 Using direct query method...")
             sessions_result = self.supabase.table("sessions").select("*").eq("user_id", user_id).order("updated_at", desc=True).limit(limit).execute()
             
-            sessions = []
-            for session in sessions_result.data:
-                # Get message count separately (less efficient but works)
-                messages_result = self.supabase.table("chats").select("id", count="exact").eq("session_id", session["id"]).eq("user_id", user_id).execute()
-                message_count = messages_result.count or 0
-                
-                sessions.append({
-                    "session_id": session["id"],
-                    "title": session["title"],
-                    "description": session["description"],
-                    "created_at": session["created_at"],
-                    "updated_at": session["updated_at"],
-                    "preview_url": session.get("preview_url"),
-                    "preview_base64": session.get("preview_base64"),
-                    "message_count": message_count,
-                    "container_id": session.get("latest_result", {}).get("sandbox_id", "unknown")
-                })
+            print(f"📊 Sessions result: {sessions_result}")
+            print(f"📊 Sessions data: {sessions_result.data}")
             
-            print(f"📋 Retrieved {len(sessions)} sessions for user {user_id}")
+            sessions = []
+            if sessions_result.data:
+                for session in sessions_result.data:
+                    # Get message count separately (less efficient but works)
+                    messages_result = self.supabase.table("chats").select("id", count="exact").eq("session_id", session["id"]).eq("user_id", user_id).execute()
+                    message_count = messages_result.count or 0
+                    
+                    sessions.append({
+                        "session_id": session["id"],
+                        "title": session.get("title", "Untitled Session"),
+                        "description": session.get("description", ""),
+                        "created_at": session["created_at"],
+                        "updated_at": session["updated_at"],
+                        "preview_url": session.get("preview_url"),
+                        "preview_base64": session.get("preview_base64"),
+                        "message_count": message_count,
+                        "container_id": session.get("latest_result", {}).get("sandbox_id", "unknown") if session.get("latest_result") else "unknown"
+                    })
+            
+            print(f"✅ Found {len(sessions)} sessions for user {user_id}")
             return sessions
             
         except Exception as e:

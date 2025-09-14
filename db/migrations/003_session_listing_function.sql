@@ -30,10 +30,10 @@ BEGIN
         COALESCE(s.latest_result->>'sandbox_id', 'unknown') as container_id
     FROM public.sessions s
     LEFT JOIN (
-        SELECT session_id, COUNT(*) as message_count
+        SELECT chats.session_id, COUNT(*) as message_count
         FROM public.chats
-        WHERE user_id = p_user_id
-        GROUP BY session_id
+        WHERE chats.user_id = p_user_id
+        GROUP BY chats.session_id
     ) c ON s.id = c.session_id
     WHERE s.user_id = p_user_id
     ORDER BY s.updated_at DESC
