@@ -58,10 +58,10 @@ export class WebSocketBus {
   private async createConnection(): Promise<WebSocket> {
     return new Promise((resolve, reject) => {
       try {
-        // Close existing connection if any
-        if (this.ws) {
-          this.ws.close();
-        }
+        // // Close existing connection if any
+        // if (this.ws) {
+        //   this.ws.close();
+        // }
 
         const wsUrl = this.websocketUrl();
         console.log("🔌 Connecting to:", wsUrl);

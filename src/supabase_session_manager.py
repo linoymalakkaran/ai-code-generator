@@ -64,6 +64,12 @@ class SupabaseSessionManager(SessionManagerComposite):
         title = kwargs.get("title")
         description = kwargs.get("description")
         
+        # Check if session already exists
+        if self.session_exists(session_id, user_id):
+            print(f"📖 Session {session_id} already exists, updating container data")
+            # Update existing session with new container data
+            return self.update_container_data(session_id, container_data, user_id)
+        
         session_data = {
             "id": session_id,
             "user_id": user_id,
@@ -218,30 +224,36 @@ class SupabaseSessionManager(SessionManagerComposite):
             print(f"❌ Error clearing chat history for session {session_id}: {e}")
             return False
 
-    def update_container_data(self, session_id: str, container_data: Dict[str, Any], user_id: str = None) -> bool:
+    def update_container_data(self, session_id: str, container_data: Dict[str, Any], user_id: str = None) -> Optional[Dict[str, Any]]:
         """Update container information for a session"""
         if not user_id:
-            return False
+            return None
             
         try:
             # Get current session data
             session = self.load_session(session_id, user_id)
             if not session:
-                return False
+                return None
             
             # Merge container data with existing latest_result
             latest_result = session.get("latest_result", {})
             latest_result.update(container_data)
             
             # Update the session
-            return self.save_session(session_id, {
+            success = self.save_session(session_id, {
                 **session,
                 "latest_result": latest_result
             }, user_id)
             
+            if success:
+                # Return updated session data
+                updated_session = self.load_session(session_id, user_id)
+                return updated_session
+            return None
+            
         except Exception as e:
             print(f"❌ Error updating container data: {e}")
-            return False
+            return None
     
     def get_container_data(self, session_id: str, user_id: str = None) -> Optional[Dict[str, Any]]:
         """Get container data for a session"""

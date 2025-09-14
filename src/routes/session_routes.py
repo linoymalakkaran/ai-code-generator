@@ -4,7 +4,8 @@ FastAPI routes for session management.
 import sys
 import os
 from datetime import datetime
-from fastapi import APIRouter, Response, Depends
+from fastapi import APIRouter, Response, Depends, HTTPException
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 # Add project root to path for imports
 project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -15,31 +16,68 @@ sys.path.insert(0, src_dir)
 from services.agent_service import AgentService
 from docker_tools import DockerSandboxManager
 from dependencies.auth import get_current_user
+from factories.session_factory import SessionManagerFactory
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
+security = HTTPBearer()
+
+
+def get_user_authenticated_agent(credentials: HTTPAuthorizationCredentials = Depends(security)) -> AgentService:
+    """Create an AgentService with user-authenticated session manager."""
+    jwt_token = credentials.credentials
+    session_manager = SessionManagerFactory.create_session_manager(user_jwt_token=jwt_token)
+    return AgentService(session_manager=session_manager)
 
 
 @router.get("")
 async def list_sessions(
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_user),
+    agent: AgentService = Depends(get_user_authenticated_agent)
 ):
     """Get list of all sessions for the authenticated user."""
-    agent = AgentService()
     sessions = agent.session_manager.list_sessions(user_id=current_user.id)
     return {"sessions": sessions}
+
+
+@router.get("/{session_id}/exists")
+async def check_session_exists(
+    session_id: str,
+    current_user=Depends(get_current_user),
+    agent: AgentService = Depends(get_user_authenticated_agent)
+):
+    """Check if a session exists and is accessible by the authenticated user."""
+    print(f"🔍 Checking session existence: {session_id} for user: {current_user.id}")
+    
+    exists = agent.session_manager.session_exists(session_id, user_id=current_user.id)
+    
+    print(f"📋 Session exists result: {exists}")
+    
+    # Debug: Also try to load the session to see what happens
+    if not exists:
+        print(f"🔍 Session not found via exists(), trying load_session...")
+        session_data = agent.session_manager.load_session(session_id, user_id=current_user.id)
+        print(f"📋 Load session result: {session_data is not None}")
+        if session_data:
+            print(f"📋 Session data keys: {list(session_data.keys()) if session_data else 'None'}")
+    
+    return {"exists": exists, "session_id": session_id, "user_id": str(current_user.id)}
 
 
 @router.get("/{session_id}")
 async def get_session(
     session_id: str,
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_user),
+    agent: AgentService = Depends(get_user_authenticated_agent)
 ):
     """Get specific session information for the authenticated user."""
-    agent = AgentService()
+    # Check if session exists for this user
+    if not agent.session_manager.session_exists(session_id, user_id=current_user.id):
+        raise HTTPException(status_code=404, detail="Session not found or access denied")
+    
     session_data = agent.session_manager.load_session(session_id, user_id=current_user.id)
     
     if not session_data:
-        return {"error": "Session not found"}, 404
+        raise HTTPException(status_code=404, detail="Session not found")
     
     return {"session": session_data}
 
@@ -47,29 +85,33 @@ async def get_session(
 @router.get("/{session_id}/history")
 async def get_session_history(
     session_id: str,
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_user),
+    agent: AgentService = Depends(get_user_authenticated_agent)
 ):
     """Get chat history for a session."""
-    agent = AgentService()
+    # Check if session exists for this user
+    if not agent.session_manager.session_exists(session_id, user_id=current_user.id):
+        raise HTTPException(status_code=404, detail="Session not found or access denied")
     
-    if not agent.session_manager.session_exists(session_id):
-        return {"error": "Session not found"}, 404
-    
-    history = agent.session_manager.get_chat_history(session_id)
+    history = agent.session_manager.get_chat_history(session_id, user_id=current_user.id)
     return {"history": history, "session_id": session_id}
 
 
 @router.get("/{session_id}/container")
 async def get_session_container(
     session_id: str,
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_user),
+    agent: AgentService = Depends(get_user_authenticated_agent)
 ):
     """Get container information for a session."""
-    agent = AgentService()
-    container_data = agent.session_manager.get_container_data(session_id)
+    # Check if session exists for this user
+    if not agent.session_manager.session_exists(session_id, user_id=current_user.id):
+        raise HTTPException(status_code=404, detail="Session not found or access denied")
+    
+    container_data = agent.session_manager.get_container_data(session_id, user_id=current_user.id)
     
     if not container_data:
-        return {"error": "Session or container not found"}, 404
+        raise HTTPException(status_code=404, detail="Session or container not found")
     
     # Check if container is still running
     sandbox_manager = DockerSandboxManager()
@@ -85,24 +127,23 @@ async def get_session_container(
 @router.get("/{session_id}/download")
 async def download_project(
     session_id: str,
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_user),
+    agent: AgentService = Depends(get_user_authenticated_agent)
 ):
     """Download project as ZIP file directly from Docker container."""
     print(f"📥 Download request for session: {session_id}")
     
     try:
-        agent = AgentService()
-        
-        # Check if session exists
-        if not agent.session_manager.session_exists(session_id):
-            return Response(content="Session not found", status_code=404)
+        # Check if session exists for this user
+        if not agent.session_manager.session_exists(session_id, user_id=current_user.id):
+            raise HTTPException(status_code=404, detail="Session not found or access denied")
         
         # Get session data and create ZIP
-        session_data = agent.session_manager.load_session(session_id)
-        if not session_data or "container_data" not in session_data:
-            return Response(content="Session container not found", status_code=404)
+        session_data = agent.session_manager.load_session(session_id, user_id=current_user.id)
+        if not session_data or "latest_result" not in session_data:
+            raise HTTPException(status_code=404, detail="Session container not found")
             
-        sandbox_id = session_data["container_data"]["sandbox_id"]
+        sandbox_id = session_data["latest_result"]["sandbox_id"]
         print(f"📦 Creating ZIP for sandbox: {sandbox_id}")
         
         # Import the tools facade to create ZIP directly from sandbox_id

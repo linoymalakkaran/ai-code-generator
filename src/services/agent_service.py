@@ -72,7 +72,8 @@ class AgentService:
             session_data = self.session_manager.load_session(session_id, user_id)
             
             if session_data:
-                container_data = session_data.get("container_data", {})
+                # Get container data from latest_result (where it's stored)
+                container_data = session_data.get("latest_result", {})
                 container_id = container_data.get("sandbox_id")
                 
                 if container_id:
