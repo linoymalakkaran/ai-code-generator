@@ -4,6 +4,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 
 import NewScreen from "./screens/New";
 import Create from "./screens/Create";
+import Sessions from "./screens/Sessions";
 import Navbar from "./components/navbar";
 import PrivateRoute from './components/PrivateRoute';
 import { useAuth } from './context/AuthContext';
@@ -36,6 +37,14 @@ const App: React.FC = () => {
             element={
               <PrivateRoute>
                 <Create />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/sessions"
+            element={
+              <PrivateRoute>
+                <Sessions />
               </PrivateRoute>
             }
           />

@@ -579,3 +579,29 @@ class AgentService:
         """Create a ZIP file of the project in the session's sandbox."""
         sandbox_id = self.session_data[session_id]["sandbox_id"]
         return create_project_zip(sandbox_id)
+
+    async def save_session_screenshot(self, session_id: str, preview_base64: str, user_id: str) -> bool:
+        """Save a screenshot to a session."""
+        try:
+            # Load current session data
+            session_data = self.session_manager.load_session(session_id, user_id)
+            if not session_data:
+                logger.error(f"Session {session_id} not found for user {user_id}")
+                return False
+            
+            # Update session with screenshot
+            session_data["preview_base64"] = preview_base64
+            
+            # Save updated session
+            success = self.session_manager.save_session(session_id, session_data, user_id)
+            
+            if success:
+                logger.info(f"✅ Screenshot saved for session {session_id}")
+            else:
+                logger.error(f"❌ Failed to save screenshot for session {session_id}")
+            
+            return success
+            
+        except Exception as e:
+            logger.error(f"❌ Error saving screenshot for session {session_id}: {e}")
+            return False

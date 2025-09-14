@@ -16,6 +16,7 @@ import { ComputerIcon, ExternalLink, Heart, Loader2, PhoneIcon, Play, RotateCcw,
 import styles from "./CreateScreen.module.scss";
 import { useAuth } from "../../context/AuthContext";
 import LoginDialog from "../../components/auth/LoginDialog";
+import { useAutoScreenshot } from "../../hooks/useAutoScreenshot";
 
 const DEVICE_SPECS = {
   mobile: { width: 390, height: 844 },
@@ -24,7 +25,7 @@ const DEVICE_SPECS = {
 };
 
 const Create = () => {
-  const { user, isLoading, getToken, loginWithEmail, loginWithAzure } = useAuth();
+  const { user, getToken, loginWithEmail, loginWithAzure } = useAuth();
   const authToken = getToken();
   const navigate = useNavigate();
   
@@ -67,6 +68,14 @@ const Create = () => {
   const [isLoadingCode, setIsLoadingCode] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isChatMode, setIsChatMode] = useState(false);
+
+  // Auto-screenshot capture when iframe content is updated
+  const { captureLatestResult } = useAutoScreenshot({
+    sessionId: sessionId || '',
+    iframeUrl,
+    iframeReady,
+    enabled: !!sessionId && !!iframeUrl && iframeReady
+  });
 
   // Session validation effect
   useEffect(() => {
@@ -227,10 +236,22 @@ const Create = () => {
       if (typeof message.data.url === "string" && message.data.sandbox_id) {
         setIframeUrl(message.data.url);
         setIframeError(false);
+        // Trigger screenshot capture after iframe URL is set
+        setTimeout(() => {
+          if (sessionId) {
+            captureLatestResult();
+          }
+        }, 5000); // Wait 5 seconds for iframe to load
       } else if (typeof message.data.container_url === "string") {
         // Handle new container-based URL
         setIframeUrl(message.data.container_url);
         setIframeError(false);
+        // Trigger screenshot capture after iframe URL is set
+        setTimeout(() => {
+          if (sessionId) {
+            captureLatestResult();
+          }
+        }, 5000); // Wait 5 seconds for iframe to load
       }
 
       // Check if sandbox already exists
@@ -406,6 +427,13 @@ const Create = () => {
           ];
         });
       }
+      
+      // Capture screenshot when AI finishes processing
+      setTimeout(() => {
+        if (sessionId) {
+          captureLatestResult();
+        }
+      }, 2000); // Wait 2 seconds for final result to be ready
     },
 
     [MessageType.UPDATE_IN_PROGRESS]: (message: Message) => {
@@ -531,6 +559,13 @@ const Create = () => {
         ];
       });
       refreshIframe();
+      
+      // Capture screenshot after update is completed and iframe is refreshed
+      setTimeout(() => {
+        if (sessionId) {
+          captureLatestResult();
+        }
+      }, 3000); // Wait 3 seconds for iframe to refresh and load new content
     },
 
     [MessageType.LOAD_CODE]: (message: Message) => {
@@ -884,7 +919,7 @@ const Create = () => {
   return (
     <>
       {/* Show loading while authentication is being validated */}
-      {isLoading && (
+      {!user && (
         <div className="flex items-center justify-center h-screen">
           <div className="text-center">
             <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" />
@@ -895,7 +930,7 @@ const Create = () => {
       )}
 
       {/* Enforce authentication - users must be logged in to access this page */}
-      {!isLoading && (!user || !authToken) && (
+      {(!user || !authToken) && (
         <div className="flex items-center justify-center h-screen">
           <LoginDialog 
             open={true} 
@@ -924,7 +959,7 @@ const Create = () => {
       )}
 
       {/* Show loading while validating session (only if sessionId exists) */}
-      {!isLoading && user && authToken && sessionId && sessionValidation.isValidating && (
+      {user && authToken && sessionId && sessionValidation.isValidating && (
         <div className="flex items-center justify-center h-screen">
           <div className="text-center">
             <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" />
@@ -935,8 +970,8 @@ const Create = () => {
       )}
 
       {/* Main application content */}
-      {!isLoading && user && authToken && (!sessionId || !sessionValidation.isValidating) && (
-        <div className={styles.pageContainer}>
+      {user && authToken && (!sessionId || !sessionValidation.isValidating) && (
+        <div className={styles.pageContainer} data-testid="session-container">
           <Sidebar
             sidebarWidth={sidebarWidth}
             setSidebarWidth={setSidebarWidth}
@@ -952,7 +987,9 @@ const Create = () => {
                 </div>
               </div>
             </div>
-            <ChatHistory messages={messages} chatHistoryRef={chatHistoryRef} />
+            <div data-testid="chat-history">
+              <ChatHistory messages={messages} chatHistoryRef={chatHistoryRef} />
+            </div>
             <div className={styles.chatInputContainer}>
               <CreateChatInput
                 value={inputValue}
@@ -1060,6 +1097,7 @@ const Create = () => {
                               loading="lazy"
                               onLoad={handleIframeLoad}
                               onError={handleIframeError}
+                              data-testid="preview-iframe"
                               style={{
                                 visibility:
                                   iframeReady && !isUpdateInProgress
