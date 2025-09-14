@@ -1,8 +1,8 @@
 const getWebSocketUrl = () => {
-  const serverUrl = import.meta.env.VITE_APP_SERVER_URL || 'http://localhost:8000';
+  const serverUrl = import.meta.env.VITE_APP_SERVER_URL;
   
   // Ensure the URL is properly formatted
-  let wsUrl = serverUrl.replace('http', 'ws') + '/ws';
+  let wsUrl = serverUrl?.replace('http', 'ws') + '/ws';
   
   // Fix any malformed URLs (e.g., ws://:3000 -> ws://localhost:3000)
   if (wsUrl.includes('://:')) {

@@ -29,6 +29,7 @@ const Sessions: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'updated_at' | 'created_at' | 'title'>('updated_at');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const serverUrl = import.meta.env.VITE_APP_SERVER_URL;
 
   useEffect(() => {
     if (user) {
@@ -41,7 +42,7 @@ const Sessions: React.FC = () => {
       setLoading(true);
       const token = getToken();
       
-      const response = await fetch('http://localhost:8000/api/sessions', {
+      const response = await fetch(`${serverUrl}/api/sessions`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -76,7 +77,7 @@ const Sessions: React.FC = () => {
     try {
       const token = getToken();
       
-      const response = await fetch(`http://localhost:8000/api/sessions/${sessionId}`, {
+      const response = await fetch(`${serverUrl}/api/sessions/${sessionId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`,

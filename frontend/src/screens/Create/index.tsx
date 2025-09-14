@@ -68,7 +68,7 @@ const Create = () => {
   const [isLoadingCode, setIsLoadingCode] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isChatMode, setIsChatMode] = useState(false);
-
+  const serverUrl = import.meta.env.VITE_APP_SERVER_URL;
   // Auto-screenshot capture when iframe content is updated
   const { captureLatestResult } = useAutoScreenshot({
     sessionId: sessionId || '',
@@ -105,7 +105,7 @@ const Create = () => {
       setSessionValidation({ isValidating: true, isValid: null, error: null });
       console.log("🔍 Validating existing session")
       try {
-        const response = await fetch(`http://localhost:8000/api/sessions/${sessionId}/exists`, {
+        const response = await fetch(`${serverUrl}/api/sessions/${sessionId}/exists`, {
           headers: {
             'Authorization': `Bearer ${authToken}`,
             'Content-Type': 'application/json'
@@ -119,7 +119,7 @@ const Create = () => {
             
             // Load chat history for existing session
             try {
-              const historyResponse = await fetch(`http://localhost:8000/api/sessions/${sessionId}/history`, {
+              const historyResponse = await fetch(`${serverUrl}/api/sessions/${sessionId}/history`, {
                 headers: {
                   'Authorization': `Bearer ${authToken}`,
                   'Content-Type': 'application/json'
@@ -679,7 +679,7 @@ const Create = () => {
       console.log('Downloading project from server...');
 
       // Make HTTP request to download endpoint
-      const response = await fetch(`http://localhost:8000/api/sessions/${sessionId}/download`);
+      const response = await fetch(`${serverUrl}/api/sessions/${sessionId}/download`);
 
       if (!response.ok) {
         throw new Error(`Download failed: ${response.status} ${response.statusText}`);

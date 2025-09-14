@@ -27,7 +27,7 @@ export const useAutoScreenshot = ({
   const isCapturingRef = useRef(false);
   const lastIframeUrlRef = useRef<string>('');
   const captureTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
+  const serverUrl = import.meta.env.VITE_APP_SERVER_URL;
   const saveScreenshotToSession = useCallback(async (base64: string): Promise<boolean> => {
     try {
       // Check if user is authenticated
@@ -40,7 +40,7 @@ export const useAutoScreenshot = ({
       // Extract just the base64 part (remove data:image/png;base64, prefix)
       const base64Data = screenshotService.extractBase64FromDataURL(base64);
       
-      const response = await fetch(`http://localhost:8000/api/sessions/${sessionId}/screenshot`, {
+      const response = await fetch(`${serverUrl}/api/sessions/${sessionId}/screenshot`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
