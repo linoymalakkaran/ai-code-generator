@@ -4,6 +4,16 @@ import { Button } from "../ui/button";
 import { LoginDialog, RegisterDialog } from "../auth";
 import { useAuth } from "@/context/AuthContext";
 import { Avatar, AvatarFallback } from "../ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
+import { LogOut, User } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import styles from "./navbar.module.scss";
 
 interface NavbarProps {
@@ -27,7 +37,8 @@ const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
-  const { user } = useAuth();
+  const { user, signOut, loginWithEmail, registerWithEmail, loginWithAzure } = useAuth();
+  const { toast } = useToast();
 
   const isActiveLink = (href: string) => {
     return location.pathname === href;
@@ -39,6 +50,29 @@ const Navbar: React.FC<NavbarProps> = ({
 
   const closeMobileMenu = () => {
     setIsMobileMenuOpen(false);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await signOut();
+      
+      // Show success toast notification
+      toast({
+        title: "Logged out successfully",
+        description: "You have been logged out of your account.",
+        variant: "success",
+      });
+      
+    } catch (error) {
+      console.error('Error during logout:', error);
+      
+      // Show error toast notification
+      toast({
+        title: "Logout failed",
+        description: "There was an error logging out. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   // Close mobile menu when route changes
@@ -110,12 +144,12 @@ const Navbar: React.FC<NavbarProps> = ({
         {/* Authentication or User Info */}
         {!user ? (
           <div className={styles.authButtons}>
-            <LoginDialog onLogin={onLogin} onAzureLogin={onAzureLogin}>
+            <LoginDialog onLogin={onLogin || loginWithEmail} onAzureLogin={onAzureLogin || loginWithAzure}>
               <Button variant="ghost" size="sm" className={styles.loginButton}>
                 Login
               </Button>
             </LoginDialog>
-            <RegisterDialog onRegister={onRegister} onAzureRegister={onAzureRegister}>
+            <RegisterDialog onRegister={onRegister || registerWithEmail} onAzureRegister={onAzureRegister || loginWithAzure}>
               <Button variant="default" size="sm" className={`${styles.registerButton} hover:shadow-lg`}>
                 Register
               </Button>
@@ -123,14 +157,47 @@ const Navbar: React.FC<NavbarProps> = ({
           </div>
         ) : (
           <div className={styles.authButtons}>
-            <Avatar>
-              <AvatarFallback className="text-xl">
-                {(user.user_metadata?.name?.[0] || user.email?.[0] || "").toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-            <span className={styles.welcomeText}>
-              Welcome {user.user_metadata?.name || user.email}
-            </span>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className={styles.avatarButton}>
+                  <Avatar>
+                    <AvatarFallback className="text-xl">
+                      {(user.user_metadata?.name?.[0] || user.email?.[0] || "").toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className={styles.welcomeText}>
+                    {user.user_metadata?.name || user.email}
+                  </span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="font-normal">
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-sm font-medium leading-none">
+                      {user.user_metadata?.name || 'User'}
+                    </p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      {user.email}
+                    </p>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/profile" className="flex items-center">
+                    <User className="mr-2 h-4 w-4" />
+                    <span>Profile</span>
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem 
+                  onClick={handleLogout}
+                  className="text-red-600 focus:text-red-600"
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Log out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
 
@@ -193,6 +260,22 @@ const Navbar: React.FC<NavbarProps> = ({
                 >
                   Sessions
                 </Link>
+                <Link
+                  to="/profile"
+                  className={`${styles.mobileNavLink} ${isActiveLink('/profile') ? styles.active : ''}`}
+                  onClick={closeMobileMenu}
+                >
+                  Profile
+                </Link>
+                <button
+                  className={`${styles.mobileNavLink} ${styles.logoutButton}`}
+                  onClick={() => {
+                    handleLogout();
+                    closeMobileMenu();
+                  }}
+                >
+                  Log out
+                </button>
               </div>
             )}
 
@@ -200,12 +283,20 @@ const Navbar: React.FC<NavbarProps> = ({
             {!user && (
               <div className={styles.mobileAuthButtons}>
                 <LoginDialog
-                  onLogin={(email, password) => {
-                    if (onLogin) onLogin(email, password);
+                  onLogin={async (email, password) => {
+                    if (onLogin) {
+                      await onLogin(email, password);
+                    } else {
+                      await loginWithEmail(email, password);
+                    }
                     closeMobileMenu();
                   }}
-                  onAzureLogin={() => {
-                    if (onAzureLogin) onAzureLogin();
+                  onAzureLogin={async () => {
+                    if (onAzureLogin) {
+                      await onAzureLogin();
+                    } else {
+                      await loginWithAzure();
+                    }
                     closeMobileMenu();
                   }}
                 >
@@ -218,12 +309,20 @@ const Navbar: React.FC<NavbarProps> = ({
                   </Button>
                 </LoginDialog>
                 <RegisterDialog
-                  onRegister={(name, email, password) => {
-                    if (onRegister) onRegister(name, email, password);
+                  onRegister={async (name, email, password) => {
+                    if (onRegister) {
+                      await onRegister(name, email, password);
+                    } else {
+                      await registerWithEmail(name, email, password);
+                    }
                     closeMobileMenu();
                   }}
-                  onAzureRegister={() => {
-                    if (onAzureRegister) onAzureRegister();
+                  onAzureRegister={async () => {
+                    if (onAzureRegister) {
+                      await onAzureRegister();
+                    } else {
+                      await loginWithAzure();
+                    }
                     closeMobileMenu();
                   }}
                 >

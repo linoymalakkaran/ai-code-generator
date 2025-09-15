@@ -8,6 +8,7 @@ import Sessions from "./screens/Sessions";
 import Navbar from "./components/navbar";
 import PrivateRoute from './components/PrivateRoute';
 import { useAuth } from './context/AuthContext';
+import { Toaster } from './components/ui/toaster';
 import styles from "./App.module.scss";
 
 const App: React.FC = () => {
@@ -53,6 +54,7 @@ const App: React.FC = () => {
           />
         </Routes>
       </div>
+      <Toaster />
     </div>
   );
 };

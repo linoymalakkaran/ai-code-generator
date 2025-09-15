@@ -10,6 +10,7 @@ import {
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { useToast } from "@/hooks/use-toast";
 
 interface LoginDialogProps {
   children?: React.ReactNode;
@@ -25,6 +26,7 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ children, onLogin, onAzureLog
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
   // Support controlled or uncontrolled open state
   const [internalOpen, setInternalOpen] = useState(false);
     const isOpen = open ?? internalOpen;
@@ -38,12 +40,22 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ children, onLogin, onAzureLog
     try {
       if (onAzureLogin) {
         await onAzureLogin();
+        toast({
+          title: "Login successful",
+          description: "You have been logged in successfully.",
+          variant: "success",
+        });
       } else {
         console.log("Azure login clicked");
       }
         handleOpenChange(false);
     } catch (error) {
       console.error("Azure login error:", error);
+      toast({
+        title: "Login failed",
+        description: "There was an error logging in. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsLoading(false);
     }
@@ -57,6 +69,11 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ children, onLogin, onAzureLog
     try {
       if (onLogin) {
         await onLogin(email, password);
+        toast({
+          title: "Login successful",
+          description: "You have been logged in successfully.",
+          variant: "success",
+        });
       }
       // Close dialog on successful login
         handleOpenChange(false);
@@ -65,6 +82,11 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ children, onLogin, onAzureLog
       setPassword("");
     } catch (error) {
       console.error("Login error:", error);
+      toast({
+        title: "Login failed",
+        description: "There was an error logging in. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsLoading(false);
     }
@@ -95,7 +117,7 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ children, onLogin, onAzureLog
                 <path d="M11.4 24H0V12.6h11.4V24zM24 24H12.6V12.6H24V24zM11.4 11.4H0V0h11.4v11.4z"/>
                 <path d="M24 11.4H12.6V0H24v11.4z" fill="#00BCF2"/>
               </svg>
-              Sign in with Microsoft Azure
+              Sign in with Azure
             </Button>
             
             <div className="relative">

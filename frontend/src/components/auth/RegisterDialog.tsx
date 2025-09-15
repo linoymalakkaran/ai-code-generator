@@ -10,6 +10,7 @@ import {
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { useToast } from "@/hooks/use-toast";
 
 interface RegisterDialogProps {
   children: React.ReactNode;
@@ -25,18 +26,29 @@ const RegisterDialog: React.FC<RegisterDialogProps> = ({ children, onRegister, o
   const [isLoading, setIsLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
+  const { toast } = useToast();
 
   const handleAzureRegister = async () => {
     setIsLoading(true);
     try {
       if (onAzureRegister) {
         await onAzureRegister();
+        toast({
+          title: "Registration successful",
+          description: "Your account has been created successfully.",
+          variant: "success",
+        });
       } else {
         console.log("Azure register clicked");
       }
       setOpen(false);
     } catch (error) {
       console.error("Azure register error:", error);
+      toast({
+        title: "Registration failed",
+        description: "There was an error creating your account. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsLoading(false);
     }
@@ -65,6 +77,11 @@ const RegisterDialog: React.FC<RegisterDialogProps> = ({ children, onRegister, o
     try {
       if (onRegister) {
         await onRegister(name, email, password);
+        toast({
+          title: "Registration successful",
+          description: "Your account has been created successfully.",
+          variant: "success",
+        });
       }
       // Close dialog on successful registration
       setOpen(false);
@@ -76,6 +93,11 @@ const RegisterDialog: React.FC<RegisterDialogProps> = ({ children, onRegister, o
       setErrors({});
     } catch (error) {
       console.error("Registration error:", error);
+      toast({
+        title: "Registration failed",
+        description: "There was an error creating your account. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsLoading(false);
     }
