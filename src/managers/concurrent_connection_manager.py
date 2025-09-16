@@ -552,23 +552,28 @@ class ConcurrentConnectionManager:
             # Create Redis client
             redis_client = redis.from_url("redis://redis:6379/0", decode_responses=True)
             
-            # Subscribe to websocket responses channel
+            # Subscribe to websocket responses and user status updates channels
             pubsub = redis_client.pubsub()
-            await pubsub.subscribe('websocket_responses')
+            await pubsub.subscribe('websocket_responses', 'user_status_updates')
             
-            logger.info("Redis subscriber started for websocket responses")
+            logger.info("Redis subscriber started for websocket responses and user status updates")
             
             async for message in pubsub.listen():
                 if message['type'] == 'message':
                     try:
-                        # Parse the response message
-                        response_data = json.loads(message['data'])
+                        # Parse the message
+                        message_data = json.loads(message['data'])
                         
-                        # Forward to WebSocket connection
-                        await self._handle_redis_response(response_data)
+                        # Check which channel the message came from
+                        if message['channel'] == 'websocket_responses':
+                            # Forward to WebSocket connection
+                            await self._handle_redis_response(message_data)
+                        elif message['channel'] == 'user_status_updates':
+                            # Handle user status update
+                            await self._handle_user_status_update(message_data)
                         
                     except Exception as e:
-                        logger.error(f"Error handling Redis response: {e}")
+                        logger.error(f"Error handling Redis message: {e}")
             
         except Exception as e:
             logger.error(f"Redis subscriber error: {e}")
@@ -595,6 +600,43 @@ class ConcurrentConnectionManager:
                 
         except Exception as e:
             logger.error(f"Error handling Redis response: {e}")
+    
+    async def _handle_user_status_update(self, status_data: Dict[str, Any]):
+        """Handle user status update received from Redis."""
+        try:
+            user_id = status_data.get('data', {}).get('user_id')
+            session_id = status_data.get('data', {}).get('session_id')
+            is_busy = status_data.get('data', {}).get('is_busy', False)
+            
+            if not user_id:
+                logger.warning(f"Incomplete user status update data: {status_data}")
+                return
+            
+            # Update the main server's connection manager state
+            if not is_busy:
+                # User is no longer busy, clear any remaining tasks
+                if user_id in self.user_tasks:
+                    self.user_tasks[user_id].clear()
+                    logger.info(f"Cleared user tasks for user {user_id} from main server state")
+                
+                # Also clear from session tasks
+                for session_id_key, task_set in self.active_tasks.items():
+                    if session_id_key == session_id:
+                        # Remove tasks for this user from this session
+                        tasks_to_remove = set()
+                        for task_id in task_set:
+                            if user_id in task_id:  # Task IDs contain user_id
+                                tasks_to_remove.add(task_id)
+                        for task_id in tasks_to_remove:
+                            task_set.discard(task_id)
+                        logger.info(f"Cleared {len(tasks_to_remove)} tasks for user {user_id} from session {session_id}")
+            
+            # Forward the status update to the frontend
+            await self.send_to_user(session_id, user_id, status_data)
+            logger.info(f"Processed and forwarded user status update for user {user_id}")
+            
+        except Exception as e:
+            logger.error(f"Error handling user status update: {e}")
     
     async def _cleanup_loop(self):
         """Background cleanup loop."""

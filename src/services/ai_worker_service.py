@@ -92,6 +92,44 @@ class AIWorkerService:
                 {'task_id': task_id, 'message': 'AI processing completed', 'processing_time': processing_time}
             )
             
+            # Clear user busy state by removing task from tracking
+            from managers.concurrent_connection_manager import concurrent_connection_manager
+            from services.task_queue_service import task_queue_service
+            
+            # Remove from connection manager
+            concurrent_connection_manager.remove_user_task(session_id, user_id, task_id)
+            
+            # Remove from task queue service
+            task_queue_service._untrack_task(task_id)
+            
+            # Send user status update to frontend via Redis
+            try:
+                import redis.asyncio as redis
+                redis_client = redis.Redis(host='redis', port=6379, db=0, decode_responses=True)
+                
+                status_update = {
+                    "type": "user_status_update",
+                    "data": {
+                        "user_id": user_id,
+                        "session_id": session_id,
+                        "is_busy": False,
+                        "active_tasks": 0,
+                        "can_submit_new": True,
+                        "message": "Ready for new requests"
+                    },
+                    "timestamp": datetime.utcnow().isoformat()
+                }
+                
+                # Publish to Redis so main server can receive it
+                await redis_client.publish("user_status_updates", json.dumps(status_update))
+                logger.info(f"Published user status update to Redis for user {user_id}")
+                
+                await redis_client.close()
+            except Exception as e:
+                logger.error(f"Failed to send user status update via Redis: {e}")
+            
+            logger.info(f"Cleared user busy state for user {user_id} after task {task_id} completion")
+            
             logger.info(f"Successfully processed task {task_id} in {processing_time:.2f}s")
             return {
                 'status': 'success',
@@ -114,6 +152,44 @@ class AIWorkerService:
                 session_id, user_id, 'task_failed',
                 {'task_id': task_id, 'error': str(e), 'message': 'AI processing failed'}
             )
+            
+            # Clear user busy state by removing task from tracking even on error
+            from managers.concurrent_connection_manager import concurrent_connection_manager
+            from services.task_queue_service import task_queue_service
+            
+            # Remove from connection manager
+            concurrent_connection_manager.remove_user_task(session_id, user_id, task_id)
+            
+            # Remove from task queue service
+            task_queue_service._untrack_task(task_id)
+            
+            # Send user status update to frontend via Redis
+            try:
+                import redis.asyncio as redis
+                redis_client = redis.Redis(host='redis', port=6379, db=0, decode_responses=True)
+                
+                status_update = {
+                    "type": "user_status_update",
+                    "data": {
+                        "user_id": user_id,
+                        "session_id": session_id,
+                        "is_busy": False,
+                        "active_tasks": 0,
+                        "can_submit_new": True,
+                        "message": "Ready for new requests (previous task failed)"
+                    },
+                    "timestamp": datetime.utcnow().isoformat()
+                }
+                
+                # Publish to Redis so main server can receive it
+                await redis_client.publish("user_status_updates", json.dumps(status_update))
+                logger.info(f"Published user status update to Redis for user {user_id} after task failure")
+                
+                await redis_client.close()
+            except Exception as e:
+                logger.error(f"Failed to send user status update via Redis after task failure: {e}")
+            
+            logger.info(f"Cleared user busy state for user {user_id} after task {task_id} failure")
             
             return {
                 'status': 'error',
