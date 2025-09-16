@@ -333,7 +333,7 @@ class AgentService:
                         max_empty_partials = 30
                         empty_partial_count = 0
                         timeout_start = asyncio.get_event_loop().time()
-                        timeout_duration = 30  # Reduced from 60 to 30 seconds for faster fallback
+                        timeout_duration = 120  # Reduced from 60 to 30 seconds for faster fallback
                         
                         print(f"🔄 Starting to iterate over BAML stream...")
                         logger.info("Starting to iterate over BAML stream")

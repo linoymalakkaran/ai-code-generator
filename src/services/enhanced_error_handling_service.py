@@ -423,7 +423,7 @@ class EnhancedErrorHandlingService:
                     "last_failure": None,
                     "state": "closed",  # closed, open, half-open
                     "failure_threshold": 5,
-                    "recovery_timeout": 60
+                    "recovery_timeout": 120
                 }
             
             circuit_breaker = self.circuit_breakers[circuit_key]
@@ -502,7 +502,7 @@ class EnhancedErrorHandlingService:
             action_type="fallback",
             parameters={
                 "fallback_method": "alternative_endpoint",
-                "timeout": 30
+                "timeout": 60
             }
         )
     

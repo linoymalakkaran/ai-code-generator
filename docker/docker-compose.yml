@@ -73,7 +73,9 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile.server
-    command: celery -A src.services.ai_worker_service worker --loglevel=info --concurrency=4 --queues=ai_processing,chat_processing,file_processing
+    command: celery -A src.services.ai_worker_service worker --loglevel=info --concurrency=8 --queues=ai_processing,chat_processing,file_processing
+    deploy: 
+      replicas: 4
     environment:
       - GOOGLE_API_KEY=AIzaSyC8Tak6Mr4gfLRbEfY8bke_BI0vClRHv5E
       - SUPABASE_URL=https://hevbbsushbmmrhzmsrmz.supabase.co

@@ -62,6 +62,9 @@ class ConcurrentWebSocketProcessor:
         # Record message for rate limiting
         self.connection_manager.record_message(user_id, session_id)
 
+        # Update last activity for this connection to prevent cleanup during long tasks
+        self.connection_manager.update_connection_activity(connection_id)
+
         # Check if user is already busy (for AI processing messages)
         if message_type in [MessageType.USER.value, MessageType.CHAT_MODE.value]:
             if self.connection_manager.is_user_busy(user_id):

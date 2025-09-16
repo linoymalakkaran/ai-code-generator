@@ -408,6 +408,12 @@ class ConcurrentConnectionManager:
         
         return total_connections
     
+    def update_connection_activity(self, connection_id: str):
+        """Update the last activity timestamp for a connection."""
+        if connection_id in self.connection_metadata:
+            self.connection_metadata[connection_id]['last_activity'] = datetime.utcnow()
+            logger.debug(f"Updated activity for connection {connection_id}")
+    
     def get_user_connection_count(self, session_id: str, user_id: str) -> int:
         """Get number of connections for specific user in session."""
         if (session_id not in self.active_connections or 
@@ -653,7 +659,7 @@ class ConcurrentConnectionManager:
         """Clean up inactive connections."""
         try:
             now = datetime.utcnow()
-            inactive_threshold = now - timedelta(minutes=30)  # 30 minutes inactive
+            inactive_threshold = now - timedelta(hours=2)  # 2 hours inactive (more reasonable for long AI tasks)
             
             inactive_connections = []
             
@@ -662,13 +668,23 @@ class ConcurrentConnectionManager:
                 if last_activity and last_activity < inactive_threshold:
                     inactive_connections.append(connection_id)
             
-            # Remove inactive connections
+            # Remove inactive connections (but not if they have active tasks)
             for connection_id in inactive_connections:
                 metadata = self.connection_metadata.get(connection_id, {})
                 session_id = metadata.get('session_id')
                 user_id = metadata.get('user_id')
                 
                 if session_id and user_id:
+                    # Check if this user has active tasks - don't cleanup if they do
+                    if user_id in self.user_tasks and self.user_tasks[user_id]:
+                        logger.debug(f"Skipping cleanup for connection {connection_id} - user {user_id} has active tasks")
+                        continue
+                    
+                    # Check if this session has active tasks - don't cleanup if it does
+                    if session_id in self.active_tasks and self.active_tasks[session_id]:
+                        logger.debug(f"Skipping cleanup for connection {connection_id} - session {session_id} has active tasks")
+                        continue
+                    
                     self.disconnect_user(session_id, user_id, connection_id)
             
             if inactive_connections:
