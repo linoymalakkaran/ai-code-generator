@@ -12,15 +12,18 @@ sys.path.insert(0, project_root)
 sys.path.insert(0, src_dir)
 
 from handlers.base_handler import MessageHandler
-from handlers.message_handlers import InitHandler, UserHandler, ChatHandler, LoadCodeHandler, SaveFilesHandler
+from handlers.concurrent_message_handlers import (
+    ConcurrentInitHandler, ConcurrentUserHandler, ConcurrentChatHandler, 
+    ConcurrentLoadCodeHandler, ConcurrentSaveFilesHandler
+)
 from services.agent_service import AgentService
-from managers.connection_manager import ConnectionManager
+from managers.concurrent_connection_manager import concurrent_connection_manager
 
 
 class MessageHandlerFactory:
     """Factory class for creating message handlers."""
     
-    def __init__(self, agent_service: AgentService, connection_manager: ConnectionManager):
+    def __init__(self, agent_service: AgentService, connection_manager: concurrent_connection_manager):
         self.agent_service = agent_service
         self.connection_manager = connection_manager
         self._handlers: List[MessageHandler] = []
@@ -29,11 +32,11 @@ class MessageHandlerFactory:
     def _initialize_handlers(self):
         """Initialize all available message handlers."""
         self._handlers = [
-            InitHandler(self.agent_service, self.connection_manager),
-            UserHandler(self.agent_service, self.connection_manager),
-            ChatHandler(self.agent_service, self.connection_manager),
-            LoadCodeHandler(self.agent_service, self.connection_manager),
-            SaveFilesHandler(self.agent_service, self.connection_manager),
+            ConcurrentInitHandler(self.agent_service, self.connection_manager),
+            ConcurrentUserHandler(self.agent_service, self.connection_manager),
+            ConcurrentChatHandler(self.agent_service, self.connection_manager),
+            ConcurrentLoadCodeHandler(self.agent_service, self.connection_manager),
+            ConcurrentSaveFilesHandler(self.agent_service, self.connection_manager),
         ]
 
     def get_handler(self, message_type: str) -> MessageHandler:

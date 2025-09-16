@@ -23,6 +23,13 @@ class MessageType(Enum):
     TAB_SYNC = "tab_sync"
     CHAT_MODE = "chat_mode"
     CHAT_RESPONSE = "chat_response"
+    TASK_STATUS = "task_status"
+    TASK_QUEUED = "task_queued"
+    TASK_STARTED = "task_started"
+    TASK_COMPLETED = "task_completed"
+    TASK_FAILED = "task_failed"
+    FILE_PROCESSED = "file_processed"
+    ERROR = "error"
 
 
 @dataclass

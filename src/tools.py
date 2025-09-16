@@ -57,9 +57,9 @@ class ToolsFacade:
         """Load code from the Docker sandbox container."""
         return self.code_service.load_code(sandbox_id)
 
-    def edit_code(self, sandbox_id: str, code_map: Dict[str, str]) -> Dict[str, Any]:
+    async def edit_code(self, sandbox_id: str, code_map: Dict[str, str]) -> Dict[str, Any]:
         """Edit code in the Docker sandbox container."""
-        return self.code_service.save_code(sandbox_id, code_map)
+        return await self.code_service.save_code(sandbox_id, code_map)
 
     def create_file_from_plan(self, plan: Dict[str, Any], sandbox_id: str) -> Dict[str, Any]:
         """Create files in the sandbox based on the AI plan response."""

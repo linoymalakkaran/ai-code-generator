@@ -4,7 +4,7 @@ Code management service for sandbox operations.
 import sys
 import os
 import logging
-import time
+import asyncio
 from typing import Dict, List, Any, Tuple, Optional
 
 # Add project root to path for imports
@@ -64,7 +64,7 @@ class CodeManagementService(CodeOperationInterface):
             self.logger_utils.log_operation_failure("Load Code", sandbox_id, e)
             return {}, "{}"
 
-    def save_code(self, sandbox_id: str, code_map: Dict[str, str]) -> Dict[str, Any]:
+    async def save_code(self, sandbox_id: str, code_map: Dict[str, str]) -> Dict[str, Any]:
         """Save code to the Docker sandbox container with comprehensive error handling."""
         if not self.validator.validate_sandbox_id(sandbox_id):
             return {"status": "error", "message": "Invalid sandbox ID"}
@@ -95,7 +95,7 @@ class CodeManagementService(CodeOperationInterface):
             result = self.sandbox_manager.edit_code(sandbox_id, cleaned_code_map)
             
             # Process the result
-            return self._process_save_result(sandbox_id, cleaned_code_map, result)
+            return await self._process_save_result(sandbox_id, cleaned_code_map, result)
             
         except Exception as e:
             self.logger_utils.log_operation_failure("Save Code", sandbox_id, e)
@@ -105,13 +105,13 @@ class CodeManagementService(CodeOperationInterface):
                 "exception": str(e)
             }
 
-    def _process_save_result(self, sandbox_id: str, code_map: Dict[str, str], result: Dict[str, Any]) -> Dict[str, Any]:
+    async def _process_save_result(self, sandbox_id: str, code_map: Dict[str, str], result: Dict[str, Any]) -> Dict[str, Any]:
         """Process the result of a save operation and perform verification."""
         success_count = result.get("success_count", 0)
         total_files = len(code_map)
         
         # Give container time to persist files
-        time.sleep(0.5)
+        await asyncio.sleep(0.5)
         
         if success_count == total_files:
             # Verify files were actually written
@@ -243,7 +243,7 @@ class CodeManagementService(CodeOperationInterface):
                 "exception": str(e)
             }
 
-    def create_files_from_plan(self, plan: Dict[str, Any], sandbox_id: str) -> Dict[str, Any]:
+    async def create_files_from_plan(self, plan: Dict[str, Any], sandbox_id: str) -> Dict[str, Any]:
         """Create files in the sandbox based on the AI plan response."""
         if not self.validator.validate_sandbox_id(sandbox_id):
             return {"status": "error", "message": "Invalid sandbox ID"}
@@ -275,7 +275,7 @@ class CodeManagementService(CodeOperationInterface):
             
             # Save the files in the sandbox
             if code_map:
-                result = self.save_code(sandbox_id, code_map)
+                result = await self.save_code(sandbox_id, code_map)
                 
                 if result.get("status") == "success":
                     self.logger_utils.log_operation_success(
@@ -307,7 +307,7 @@ class CodeManagementService(CodeOperationInterface):
                 "sandbox_id": sandbox_id
             }
 
-    def update_specific_file_with_retry(self, sandbox_id: str, file_path: str, content: str, max_retries: int = 3) -> Dict[str, Any]:
+    async def update_specific_file_with_retry(self, sandbox_id: str, file_path: str, content: str, max_retries: int = 3) -> Dict[str, Any]:
         """Update a specific file with retry mechanism for better reliability."""
         if not self.validator.validate_sandbox_id(sandbox_id):
             return {"status": "error", "message": "Invalid sandbox ID"}
@@ -323,16 +323,16 @@ class CodeManagementService(CodeOperationInterface):
             
             try:
                 # Step 1: Write the file
-                result = self.save_code(sandbox_id, {file_path: content})
+                result = await self.save_code(sandbox_id, {file_path: content})
                 
                 if result.get("status") != "success":
                     logger.warning(f"Write attempt {attempt + 1} failed: {result}")
                     if attempt < max_retries - 1:
-                        time.sleep(2)
+                        await asyncio.sleep(2)
                     continue
                 
                 # Step 2: Verify the file was written correctly
-                time.sleep(1)  # Give more time for persistence
+                await asyncio.sleep(1)  # Give more time for persistence
                 
                 verification = self.verify_code(sandbox_id, file_path)
                 
@@ -358,12 +358,12 @@ class CodeManagementService(CodeOperationInterface):
                 
                 if attempt < max_retries - 1:
                     logger.info("Retrying in 2 seconds...")
-                    time.sleep(2)
+                    await asyncio.sleep(2)
                     
             except Exception as e:
                 logger.error(f"Exception on attempt {attempt + 1}: {e}")
                 if attempt < max_retries - 1:
-                    time.sleep(2)
+                    await asyncio.sleep(2)
         
         # All attempts failed
         self.logger_utils.log_operation_failure(

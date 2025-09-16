@@ -16,6 +16,13 @@ services:
       - USE_SUPABASE_SESSIONS=true  # Enable Supabase sessions
       - JWT_SECRET_KEY=AATrBblGrE2KhvGjI7S9OCcUAyCo8kp9NISrEjiQ5dY/VQ533zm3AoxoS1rBopl0V5simLPsE2VsIldot6YehQ==
       - SUPABASE_JWT_SECRET=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhldmJic3VzaGJtbXJoem1zcm16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc2NTE2NDgsImV4cCI6MjA3MzIyNzY0OH0.wTgmluV1DSjgjJAsdBkkC4jAn5V8gAXYedKMmHcuD98
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      # SSL/TLS Configuration for Docker environments
+      - PYTHONHTTPSVERIFY=0
+      - CURL_CA_BUNDLE=""
+      - REQUESTS_CA_BUNDLE=""
     dns:
       - 8.8.8.8
       - 1.1.1.1
@@ -23,6 +30,9 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - ../src:/app/src
       - ../baml_client:/app/baml_client
+    depends_on:
+      redis:
+        condition: service_healthy
     networks:
       - adp-network
 
@@ -42,6 +52,106 @@ services:
     networks:
       - adp-network
 
+  # Redis for task queue and caching
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    networks:
+      - adp-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Celery worker for AI processing
+  celery-worker:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.server
+    command: celery -A src.services.ai_worker_service worker --loglevel=info --concurrency=4 --queues=ai_processing,chat_processing,file_processing
+    environment:
+      - GOOGLE_API_KEY=AIzaSyC8Tak6Mr4gfLRbEfY8bke_BI0vClRHv5E
+      - SUPABASE_URL=https://hevbbsushbmmrhzmsrmz.supabase.co
+      - SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhldmJic3VzaGJtbXJoem1zcm16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc2NTE2NDgsImV4cCI6MjA3MzIyNzY0OH0.wTgmluV1DSjgjJAsdBkkC4jAn5V8gAXYedKMmHcuD98
+      - SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhldmJic3VzaGJtbXJoem1zcm16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc2NTE2NDgsImV4cCI6MjA3MzIyNzY0OH0.wTgmluV1DSjgjJAsdBkkC4jAn5V8gAXYedKMmHcuD98
+      - USE_SUPABASE_SESSIONS=true
+      - JWT_SECRET_KEY=AATrBblGrE2KhvGjI7S9OCcUAyCo8kp9NISrEjiQ5dY/VQ533zm3AoxoS1rBopl0V5simLPsE2VsIldot6YehQ==
+      - SUPABASE_JWT_SECRET=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhldmJic3VzaGJtbXJoem1zcm16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc2NTE2NDgsImV4cCI6MjA3MzIyNzY0OH0.wTgmluV1DSjgjJAsdBkkC4jAn5V8gAXYedKMmHcuD98
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      # SSL/TLS Configuration for Docker environments
+      - PYTHONHTTPSVERIFY=0
+      - CURL_CA_BUNDLE=""
+      - REQUESTS_CA_BUNDLE=""
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ../src:/app/src
+      - ../baml_client:/app/baml_client
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - adp-network
+    restart: unless-stopped
+
+  # Celery beat for periodic tasks
+  celery-beat:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.server
+    command: celery -A src.services.ai_worker_service beat --loglevel=info
+    environment:
+      - GOOGLE_API_KEY=AIzaSyC8Tak6Mr4gfLRbEfY8bke_BI0vClRHv5E
+      - SUPABASE_URL=https://hevbbsushbmmrhzmsrmz.supabase.co
+      - SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhldmJic3VzaGJtbXJoem1zcm16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc2NTE2NDgsImV4cCI6MjA3MzIyNzY0OH0.wTgmluV1DSjgjJAsdBkkC4jAn5V8gAXYedKMmHcuD98
+      - SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhldmJic3VzaGJtbXJoem1zcm16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc2NTE2NDgsImV4cCI6MjA3MzIyNzY0OH0.wTgmluV1DSjgjJAsdBkkC4jAn5V8gAXYedKMmHcuD98
+      - USE_SUPABASE_SESSIONS=true
+      - JWT_SECRET_KEY=AATrBblGrE2KhvGjI7S9OCcUAyCo8kp9NISrEjiQ5dY/VQ533zm3AoxoS1rBopl0V5simLPsE2VsIldot6YehQ==
+      - SUPABASE_JWT_SECRET=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhldmJic3VzaGJtbXJoem1zcm16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc2NTE2NDgsImV4cCI6MjA3MzIyNzY0OH0.wTgmluV1DSjgjJAsdBkkC4jAn5V8gAXYedKMmHcuD98
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      # SSL/TLS Configuration for Docker environments
+      - PYTHONHTTPSVERIFY=0
+      - CURL_CA_BUNDLE=""
+      - REQUESTS_CA_BUNDLE=""
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    volumes:
+      - ../src:/app/src
+      - ../baml_client:/app/baml_client
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - adp-network
+    restart: unless-stopped
+
+  # Flower for Celery monitoring
+  flower:
+    image: mher/flower:2.0
+    ports:
+      - "5555:5555"
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - adp-network
+    restart: unless-stopped
+
 networks:
   adp-network:
     driver: bridge
@@ -50,3 +160,4 @@ networks:
 
 volumes:
   docker_sock:
+  redis_data:

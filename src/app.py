@@ -44,6 +44,22 @@ class ApplicationFactory:
         # Add health check endpoints
         ApplicationFactory._add_health_endpoints(app)
         
+        # Add startup event to initialize Redis subscriber
+        @app.on_event("startup")
+        async def startup_event():
+            """Initialize Redis subscriber on startup."""
+            try:
+                print("🚀 Starting Redis subscriber on server startup...")
+                # Import here to avoid circular imports
+                from managers.concurrent_connection_manager import concurrent_connection_manager
+                print("✅ Imported concurrent_connection_manager")
+                concurrent_connection_manager._ensure_redis_subscriber()
+                print("✅ Redis subscriber started successfully")
+            except Exception as e:
+                print(f"❌ Failed to start Redis subscriber: {e}")
+                import traceback
+                traceback.print_exc()
+        
         return app
     
     @staticmethod
@@ -57,6 +73,7 @@ class ApplicationFactory:
         @app.get("/")
         async def root():
             return {"message": "ADP0 Docker Server is running"}
+
 
 
 def create_application() -> FastAPI:

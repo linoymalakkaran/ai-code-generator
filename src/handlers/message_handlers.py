@@ -49,7 +49,7 @@ class InitHandler(MessageHandler):
         
         # Add chat history to the response for existing sessions
         if exists:
-            chat_history = self.agent_service.session_manager.get_chat_history(session_id, user_id)
+            chat_history = await self.agent_service.session_manager.get_chat_history(session_id, user_id)
             data["chat_history"] = chat_history
             print(f"📖 Loaded {len(chat_history)} messages from session history")
         else:

@@ -1,0 +1,366 @@
+.task-status {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 8px 0;
+  position: relative;
+  transition: all 0.3s ease;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  &__icon {
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  &__content {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__text {
+    font-weight: 600;
+    font-size: 14px;
+    color: #1e293b;
+  }
+
+  &__details {
+    display: flex;
+    gap: 12px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: #64748b;
+  }
+
+  &__id {
+    font-family: monospace;
+    background: #f1f5f9;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  &__time {
+    opacity: 0.8;
+  }
+
+  &__cancel-btn {
+    background: #ef4444;
+    border: none;
+    border-radius: 4px;
+    color: white;
+    cursor: pointer;
+    font-size: 12px;
+    padding: 4px 8px;
+    transition: background-color 0.2s ease;
+    flex-shrink: 0;
+
+    &:hover {
+      background: #dc2626;
+    }
+
+    &:active {
+      background: #b91c1c;
+    }
+  }
+
+  &__queue-info {
+    margin-top: 8px;
+    padding: 8px;
+    background: #fef3c7;
+    border-radius: 6px;
+    border-left: 3px solid #f59e0b;
+  }
+
+  &__queue-position {
+    font-size: 13px;
+    font-weight: 600;
+    color: #92400e;
+  }
+
+  &__wait-time {
+    font-size: 12px;
+    color: #a16207;
+    margin-top: 2px;
+  }
+
+  &__progress {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  &__progress-bar {
+    flex: 1;
+    height: 4px;
+    background: #e2e8f0;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  &__progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #3b82f6, #1d4ed8);
+    border-radius: 2px;
+    transition: width 0.3s ease;
+  }
+
+  &__progress-text {
+    font-size: 12px;
+    font-weight: 600;
+    color: #1e293b;
+    min-width: 35px;
+  }
+
+  &__error {
+    margin-top: 8px;
+    padding: 8px;
+    background: #fef2f2;
+    border-radius: 6px;
+    border-left: 3px solid #ef4444;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  &__error-icon {
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  &__error-text {
+    font-size: 13px;
+    color: #dc2626;
+    line-height: 1.4;
+  }
+
+  &__spinner {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    gap: 2px;
+  }
+
+  &__spinner-dot {
+    width: 4px;
+    height: 4px;
+    background: #3b82f6;
+    border-radius: 50%;
+    animation: taskSpinner 1.4s infinite ease-in-out both;
+
+    &:nth-child(1) {
+      animation-delay: -0.32s;
+    }
+
+    &:nth-child(2) {
+      animation-delay: -0.16s;
+    }
+  }
+
+  // Status-specific styles
+  &.status-queued {
+    border-color: #f59e0b;
+    background: #fffbeb;
+
+    .task-status__text {
+      color: #92400e;
+    }
+  }
+
+  &.status-started {
+    border-color: #3b82f6;
+    background: #eff6ff;
+
+    .task-status__text {
+      color: #1e40af;
+    }
+  }
+
+  &.status-processing {
+    border-color: #8b5cf6;
+    background: #faf5ff;
+
+    .task-status__text {
+      color: #6b21a8;
+    }
+  }
+
+  &.status-completed {
+    border-color: #10b981;
+    background: #ecfdf5;
+
+    .task-status__text {
+      color: #047857;
+    }
+  }
+
+  &.status-failed {
+    border-color: #ef4444;
+    background: #fef2f2;
+
+    .task-status__text {
+      color: #dc2626;
+    }
+  }
+
+  &.status-cancelled {
+    border-color: #6b7280;
+    background: #f9fafb;
+
+    .task-status__text {
+      color: #374151;
+    }
+  }
+
+  // Animations
+  @keyframes taskSpinner {
+    0%, 80%, 100% {
+      transform: scale(0);
+    }
+    40% {
+      transform: scale(1);
+    }
+  }
+
+  // Responsive design
+  @media (max-width: 768px) {
+    padding: 10px;
+    margin: 6px 0;
+
+    &__header {
+      gap: 8px;
+    }
+
+    &__icon {
+      font-size: 18px;
+    }
+
+    &__text {
+      font-size: 13px;
+    }
+
+    &__details {
+      gap: 8px;
+      font-size: 11px;
+    }
+
+    &__queue-info,
+    &__error {
+      padding: 6px;
+    }
+
+    &__queue-position,
+    &__error-text {
+      font-size: 12px;
+    }
+
+    &__wait-time {
+      font-size: 11px;
+    }
+  }
+
+  // Dark theme support
+  @media (prefers-color-scheme: dark) {
+    background: #1e293b;
+    border-color: #334155;
+
+    &__text {
+      color: #f1f5f9;
+    }
+
+    &__details {
+      color: #94a3b8;
+    }
+
+    &__id {
+      background: #334155;
+      color: #f1f5f9;
+    }
+
+    &__progress-bar {
+      background: #334155;
+    }
+
+    &__progress-text {
+      color: #f1f5f9;
+    }
+
+    &.status-queued {
+      background: #451a03;
+      border-color: #d97706;
+
+      .task-status__text {
+        color: #fbbf24;
+      }
+    }
+
+    &.status-started {
+      background: #1e3a8a;
+      border-color: #60a5fa;
+
+      .task-status__text {
+        color: #93c5fd;
+      }
+    }
+
+    &.status-processing {
+      background: #581c87;
+      border-color: #a78bfa;
+
+      .task-status__text {
+        color: #c4b5fd;
+      }
+    }
+
+    &.status-completed {
+      background: #064e3b;
+      border-color: #34d399;
+
+      .task-status__text {
+        color: #6ee7b7;
+      }
+    }
+
+    &.status-failed {
+      background: #7f1d1d;
+      border-color: #f87171;
+
+      .task-status__text {
+        color: #fca5a5;
+      }
+    }
+
+    &.status-cancelled {
+      background: #374151;
+      border-color: #9ca3af;
+
+      .task-status__text {
+        color: #d1d5db;
+      }
+    }
+  }
+
+  // High contrast mode
+  @media (prefers-contrast: high) {
+    border-width: 2px;
+
+    &__text {
+      font-weight: 700;
+    }
+
+    &__cancel-btn {
+      border: 2px solid #fff;
+    }
+
+    &__queue-info,
+    &__error {
+      border-left-width: 4px;
+    }
+  }
+}

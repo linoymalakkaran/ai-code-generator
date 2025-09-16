@@ -95,7 +95,7 @@ async def get_session_history(
     if not agent.session_manager.session_exists(session_id, user_id=current_user.id):
         raise HTTPException(status_code=404, detail="Session not found or access denied")
     
-    history = agent.session_manager.get_chat_history(session_id, user_id=current_user.id)
+    history = await agent.session_manager.get_chat_history(session_id, user_id=current_user.id)
     return {"history": history, "session_id": session_id}
 
 

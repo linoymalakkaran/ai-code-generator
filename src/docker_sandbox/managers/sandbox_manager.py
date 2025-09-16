@@ -34,7 +34,22 @@ class DockerSandboxManager:
     # Environment Management Methods
     def create_app_environment(self) -> Dict[str, Any]:
         """Create a new React app environment in a Docker container"""
-        return self.environment_service.create_environment()
+        import asyncio
+        try:
+            # Try to get the current event loop
+            loop = asyncio.get_event_loop()
+            if loop.is_running():
+                # If we're already in an async context, we need to use run_in_executor
+                import concurrent.futures
+                with concurrent.futures.ThreadPoolExecutor() as executor:
+                    future = executor.submit(asyncio.run, self.environment_service.create_environment())
+                    return future.result()
+            else:
+                # If no loop is running, we can use asyncio.run
+                return asyncio.run(self.environment_service.create_environment())
+        except RuntimeError:
+            # If there's no event loop, create a new one
+            return asyncio.run(self.environment_service.create_environment())
     
     def get_environment_url(self, sandbox_id: str) -> Optional[str]:
         """Get environment URL for sandbox"""

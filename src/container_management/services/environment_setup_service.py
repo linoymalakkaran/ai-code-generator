@@ -4,7 +4,7 @@ Handles container environment configuration and setup
 """
 
 import logging
-import time
+import asyncio
 from typing import Dict, Any
 from ..interfaces.container_interfaces import IEnvironmentSetup
 from .container_lifecycle_service import ContainerLifecycleService
@@ -74,7 +74,7 @@ class EnvironmentSetupService(IEnvironmentSetup):
             logger.error(f"❌ Error installing dependencies: {e}")
             return False
     
-    def start_dev_server(self, container, work_dir: str = "/app") -> bool:
+    async def start_dev_server(self, container, work_dir: str = "/app") -> bool:
         """Start development server"""
         try:
             logger.info(f"🚀 Starting development server in {work_dir}...")
@@ -88,7 +88,7 @@ class EnvironmentSetupService(IEnvironmentSetup):
             
             if result['status'] == 'success':
                 # Wait a moment for server to start
-                time.sleep(3)
+                await asyncio.sleep(3)
                 
                 # Check if server is running by looking for process
                 check_result = self.container_service.execute_command(
@@ -111,7 +111,7 @@ class EnvironmentSetupService(IEnvironmentSetup):
             logger.error(f"❌ Error starting development server: {e}")
             return False
     
-    def restart_dev_server(self, container, work_dir: str = "/app") -> bool:
+    async def restart_dev_server(self, container, work_dir: str = "/app") -> bool:
         """Restart development server"""
         try:
             logger.info(f"🔄 Restarting development server in {work_dir}...")
@@ -124,10 +124,10 @@ class EnvironmentSetupService(IEnvironmentSetup):
             )
             
             # Wait for processes to terminate
-            time.sleep(2)
+            await asyncio.sleep(2)
             
             # Start dev server again
-            return self.start_dev_server(container, work_dir)
+            return await self.start_dev_server(container, work_dir)
                 
         except Exception as e:
             logger.error(f"❌ Error restarting development server: {e}")

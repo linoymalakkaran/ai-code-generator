@@ -4,7 +4,7 @@ Handles creation and management of development environments
 """
 
 import uuid
-import time
+import asyncio
 import socket
 from typing import Dict, Any, Optional
 from ..interfaces.docker_interfaces import IEnvironmentManager
@@ -21,7 +21,7 @@ class EnvironmentManagerService(IEnvironmentManager):
         self.containers = {}
         self.container_urls = {}
     
-    def create_environment(self) -> Dict[str, Any]:
+    async def create_environment(self) -> Dict[str, Any]:
         """Create a new React app environment in a Docker container"""
         print("🏗️ Creating Docker-based app environment...")
         
@@ -54,7 +54,7 @@ class EnvironmentManagerService(IEnvironmentManager):
             )
             
             # Wait for container to be ready
-            time.sleep(5)
+            await asyncio.sleep(5)
             
             url = f"http://localhost:{port}"
             
@@ -78,11 +78,60 @@ class EnvironmentManagerService(IEnvironmentManager):
     
     def get_environment_url(self, sandbox_id: str) -> Optional[str]:
         """Get environment URL for sandbox"""
-        return self.container_urls.get(sandbox_id)
+        # First try to get from in-memory mapping
+        url = self.container_urls.get(sandbox_id)
+        if url:
+            return url
+        
+        # If not found in memory, try to construct URL from container
+        try:
+            container = self.get_container(sandbox_id)
+            if container:
+                # Get port mapping from container
+                port_bindings = container.attrs.get('NetworkSettings', {}).get('Ports', {})
+                if '3000/tcp' in port_bindings:
+                    host_ports = port_bindings['3000/tcp']
+                    if host_ports:
+                        host_port = host_ports[0]['HostPort']
+                        url = f"http://localhost:{host_port}"
+                        # Cache it for future use
+                        self.container_urls[sandbox_id] = url
+                        print(f"✅ Constructed URL {url} for sandbox {sandbox_id}")
+                        return url
+        except Exception as e:
+            print(f"❌ Error getting environment URL for sandbox {sandbox_id}: {e}")
+        
+        return None
     
     def get_container(self, sandbox_id: str):
         """Get container instance for sandbox"""
-        return self.containers.get(sandbox_id)
+        # First try to get from in-memory mapping
+        container = self.containers.get(sandbox_id)
+        if container:
+            return container
+        
+        # If not found in memory, try to find by container name from Docker
+        try:
+            container_name = f"adp-sandbox-{sandbox_id}"
+            client = self.client_service.get_client()
+            
+            # Try to get container by name
+            try:
+                container = client.containers.get(container_name)
+                if container and container.status == 'running':
+                    # Cache it in memory for future use
+                    self.containers[sandbox_id] = container
+                    print(f"✅ Found container {container_name} from Docker and cached it")
+                    return container
+                else:
+                    print(f"⚠️ Container {container_name} exists but is not running (status: {container.status if container else 'not found'})")
+            except Exception as e:
+                print(f"⚠️ Container {container_name} not found in Docker: {e}")
+                
+        except Exception as e:
+            print(f"❌ Error looking up container for sandbox {sandbox_id}: {e}")
+        
+        return None
     
     def cleanup_environment(self, sandbox_id: str) -> bool:
         """Clean up environment resources"""

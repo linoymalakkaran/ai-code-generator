@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Dict, List, Optional, Any
 from dotenv import load_dotenv
 from supabase import create_client, Client
-from supabase_client import supabase
+from enhanced_supabase_client import EnhancedSupabaseClient
 from interfaces.session_interfaces import SessionManagerComposite
 
 # Load environment variables
@@ -24,28 +24,9 @@ class SupabaseSessionManager(SessionManagerComposite):
         Initialize with optional user JWT token for RLS compliance.
         If no token provided, uses service role (for admin operations).
         """
-        if user_jwt_token:
-            # Create user-authenticated client for RLS operations
-            supabase_url = os.getenv("SUPABASE_URL")
-            supabase_anon_key = os.getenv("SUPABASE_ANON_KEY")
-            
-            print(f"🔍 Environment check - SUPABASE_URL: {'✓' if supabase_url else '✗'}")
-            print(f"🔍 Environment check - SUPABASE_ANON_KEY: {'✓' if supabase_anon_key else '✗'}")
-            
-            if not supabase_url or not supabase_anon_key:
-                print(f"❌ Missing environment variables:")
-                print(f"   SUPABASE_URL: {supabase_url}")
-                print(f"   SUPABASE_ANON_KEY: {supabase_anon_key}")
-                raise RuntimeError("Missing Supabase environment variables for user authentication")
-            
-            self.supabase = create_client(supabase_url, supabase_anon_key)
-            # Set the user's JWT token in the Authorization header for RLS
-            self.supabase.postgrest.auth(user_jwt_token)
-            print(f"🔐 Supabase session manager initialized with user authentication")
-        else:
-            # Use service role client (for admin operations)
-            self.supabase = supabase
-            print(f"🔑 Supabase session manager initialized with service role")
+        self.enhanced_client = EnhancedSupabaseClient(user_jwt_token)
+        self.supabase = self.enhanced_client.supabase
+        print(f"🔐 Enhanced Supabase session manager initialized with {'user' if user_jwt_token else 'service role'} authentication")
     
     def session_exists(self, session_id: str, user_id: str = None) -> bool:
         """Check if a session exists for the user"""
@@ -59,7 +40,7 @@ class SupabaseSessionManager(SessionManagerComposite):
             print(f"❌ Error checking session existence: {e}")
             return False
     
-    def create_session(self, session_id: str, user_id: str, container_data: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+    async def create_session(self, session_id: str, user_id: str, container_data: Dict[str, Any], **kwargs) -> Dict[str, Any]:
         """Create a new session with container data"""
         title = kwargs.get("title")
         description = kwargs.get("description")
@@ -81,33 +62,45 @@ class SupabaseSessionManager(SessionManagerComposite):
             "is_private": True
         }
         
+        # Retry logic for database operations
+        max_retries = 3
+        retry_delay = 1  # seconds
+        
         try:
-            result = self.supabase.table("sessions").insert(session_data).execute()
-            if result.data:
-                print(f"📝 Created session {session_id} for user {user_id}")
-                return result.data[0]
-            else:
-                raise Exception("No data returned from insert")
+            result = await self.enhanced_client.insert_with_retry("sessions", session_data)
+            print(f"📝 Created session {session_id} for user {user_id}")
+            return result
         except Exception as e:
             print(f"❌ Error creating session {session_id}: {e}")
-            raise e
+            # Create fallback session in memory when database fails
+            print(f"⚠️ Creating fallback session {session_id} due to database issues")
+            fallback_session = {
+                "id": session_id,
+                "user_id": user_id,
+                "container_data": container_data,
+                "created_at": datetime.now().isoformat(),
+                "updated_at": datetime.now().isoformat(),
+                "is_private": True,
+                "fallback": True  # Mark as fallback session
+            }
+            return fallback_session
     
-    def load_session(self, session_id: str, user_id: str = None) -> Optional[Dict[str, Any]]:
+    async def load_session(self, session_id: str, user_id: str = None) -> Optional[Dict[str, Any]]:
         """Load existing session data for the user"""
         if not user_id:
             return None
             
         try:
-            result = self.supabase.table("sessions").select("*").eq("id", session_id).eq("user_id", user_id).execute()
+            result = await self.enhanced_client.select_with_retry("sessions", {"id": session_id, "user_id": user_id})
             
-            if not result.data:
+            if not result:
                 print(f"❌ Session {session_id} not found for user {user_id}")
                 return None
             
-            session_data = result.data[0]
+            session_data = result[0]
             
             # Update last accessed time
-            self._update_session_timestamp(session_id, user_id)
+            await self._update_session_timestamp(session_id, user_id)
             
             print(f"📖 Loaded session {session_id} for user {user_id}")
             return session_data
@@ -116,18 +109,20 @@ class SupabaseSessionManager(SessionManagerComposite):
             print(f"❌ Error loading session {session_id}: {e}")
             return None
     
-    def _update_session_timestamp(self, session_id: str, user_id: str) -> bool:
+    async def _update_session_timestamp(self, session_id: str, user_id: str) -> bool:
         """Update the session's updated_at timestamp"""
         try:
-            self.supabase.table("sessions").update({
-                "updated_at": datetime.now().isoformat()
-            }).eq("id", session_id).eq("user_id", user_id).execute()
+            await self.enhanced_client.update_with_retry(
+                "sessions", 
+                {"updated_at": datetime.now().isoformat()}, 
+                {"id": session_id, "user_id": user_id}
+            )
             return True
         except Exception as e:
             print(f"❌ Error updating session timestamp: {e}")
             return False
     
-    def save_session(self, session_id: str, session_data: Dict[str, Any], user_id: str = None) -> bool:
+    async def save_session(self, session_id: str, session_data: Dict[str, Any], user_id: str = None) -> bool:
         """Update session data in database"""
         if not user_id:
             return False
@@ -142,20 +137,19 @@ class SupabaseSessionManager(SessionManagerComposite):
                 "updated_at": datetime.now().isoformat()
             }
             
-            result = self.supabase.table("sessions").update(update_data).eq("id", session_id).eq("user_id", user_id).execute()
+            await self.enhanced_client.update_with_retry(
+                "sessions", 
+                update_data, 
+                {"id": session_id, "user_id": user_id}
+            )
+            print(f"💾 Updated session {session_id}")
+            return True
             
-            if result.data:
-                print(f"💾 Updated session {session_id}")
-                return True
-            else:
-                print(f"❌ No session found to update: {session_id}")
-                return False
-                
         except Exception as e:
             print(f"❌ Error saving session {session_id}: {e}")
             return False
     
-    def add_to_chat_history(self, session_id: str, user_id: str, role: str, content: str, message_type: str = "chat") -> bool:
+    async def add_to_chat_history(self, session_id: str, user_id: str, role: str, content: str, message_type: str = "chat") -> bool:
         """Add a message to the session's chat history"""
         message_data = {
             "id": str(uuid.uuid4()),
@@ -171,36 +165,35 @@ class SupabaseSessionManager(SessionManagerComposite):
         }
         
         try:
-            result = self.supabase.table("chats").insert(message_data).execute()
+            await self.enhanced_client.insert_with_retry("chats", message_data)
             
-            if result.data:
-                # Update session timestamp
-                self._update_session_timestamp(session_id, user_id)
-                print(f"💬 Added message to session {session_id}")
-                return True
-            else:
-                print(f"❌ Failed to add message to session {session_id}")
-                return False
-                
+            # Update session timestamp
+            await self._update_session_timestamp(session_id, user_id)
+            print(f"💬 Added message to session {session_id}")
+            return True
+            
         except Exception as e:
             print(f"❌ Error adding message to chat history: {e}")
             return False
     
-    def get_chat_history(self, session_id: str, user_id: str = None) -> List[Dict[str, Any]]:
+    async def get_chat_history(self, session_id: str, user_id: str = None) -> List[Dict[str, Any]]:
         """Get the chat history for a session"""
         if not user_id:
             return []
             
         try:
-            result = self.supabase.table("chats").select("*").eq("session_id", session_id).eq("user_id", user_id).order("created_at", desc=False).execute()
+            result = await self.enhanced_client.select_with_retry("chats", {"session_id": session_id, "user_id": user_id})
             
-            if result.data:
+            if result:
                 # Extract just the message data and add IDs for frontend use
                 messages = []
-                for chat_record in result.data:
+                for chat_record in result:
                     message = chat_record["message"]
                     message["id"] = chat_record["id"]  # Add database ID
                     messages.append(message)
+                
+                # Sort by created_at timestamp
+                messages.sort(key=lambda x: x.get("timestamp", ""))
                 
                 print(f"💬 Retrieved {len(messages)} messages for session {session_id}")
                 return messages
@@ -211,27 +204,27 @@ class SupabaseSessionManager(SessionManagerComposite):
             print(f"❌ Error getting chat history for session {session_id}: {e}")
             return []
     
-    def clear_chat_history(self, session_id: str, user_id: str = None) -> bool:
+    async def clear_chat_history(self, session_id: str, user_id: str = None) -> bool:
         """Clear chat history for a session"""
         if not user_id:
             return False
             
         try:
-            result = self.supabase.table("chats").delete().eq("session_id", session_id).eq("user_id", user_id).execute()
+            await self.enhanced_client.delete_with_retry("chats", {"session_id": session_id, "user_id": user_id})
             print(f"🗑️ Cleared chat history for session {session_id}")
             return True
         except Exception as e:
             print(f"❌ Error clearing chat history for session {session_id}: {e}")
             return False
 
-    def update_container_data(self, session_id: str, container_data: Dict[str, Any], user_id: str = None) -> Optional[Dict[str, Any]]:
+    async def update_container_data(self, session_id: str, container_data: Dict[str, Any], user_id: str = None) -> Optional[Dict[str, Any]]:
         """Update container information for a session"""
         if not user_id:
             return None
             
         try:
             # Get current session data
-            session = self.load_session(session_id, user_id)
+            session = await self.load_session(session_id, user_id)
             if not session:
                 return None
             
@@ -240,14 +233,14 @@ class SupabaseSessionManager(SessionManagerComposite):
             latest_result.update(container_data)
             
             # Update the session
-            success = self.save_session(session_id, {
+            success = await self.save_session(session_id, {
                 **session,
                 "latest_result": latest_result
             }, user_id)
             
             if success:
                 # Return updated session data
-                updated_session = self.load_session(session_id, user_id)
+                updated_session = await self.load_session(session_id, user_id)
                 return updated_session
             return None
             

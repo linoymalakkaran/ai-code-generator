@@ -12,8 +12,8 @@ src_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, project_root)
 sys.path.insert(0, src_dir)
 
-from processors.websocket_processor import WebSocketProcessor
-from managers.connection_manager import ConnectionManager
+from processors.concurrent_websocket_processor import ConcurrentWebSocketProcessor
+from managers.concurrent_connection_manager import concurrent_connection_manager
 from services.agent_service import AgentService
 from factories.handler_factory import MessageHandlerFactory
 from utils.websocket_auth import websocket_auth
@@ -22,9 +22,8 @@ router = APIRouter(tags=["websocket"])
 
 # Initialize services and processors
 agent_service = AgentService()
-connection_manager = ConnectionManager()
-handler_factory = MessageHandlerFactory(agent_service, connection_manager)
-websocket_processor = WebSocketProcessor(handler_factory, connection_manager)
+handler_factory = MessageHandlerFactory(agent_service, concurrent_connection_manager)
+websocket_processor = ConcurrentWebSocketProcessor(handler_factory)
 
 
 @router.websocket("/ws/{session_id}")
@@ -42,21 +41,37 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
         
         if not auth_result or not auth_result[0] or not auth_result[0].get("id"):
             # Authentication failed - accept and close with error
-            await websocket.accept()
-            print(f"❌ WebSocket authentication failed for session: {session_id}")
-            await websocket.close(code=4001, reason="Authentication required")
+            try:
+                await websocket.accept()
+                print(f"❌ WebSocket authentication failed for session: {session_id}")
+                # Send error message before closing
+                error_message = {
+                    "type": "auth_error",
+                    "data": {
+                        "error": "Authentication required",
+                        "message": "Please log in again to continue"
+                    }
+                }
+                await websocket.send_text(json.dumps(error_message))
+                await websocket.close(code=4001, reason="Authentication required")
+            except Exception as e:
+                print(f"❌ Error handling authentication failure: {e}")
             return
         
         user_info, jwt_token = auth_result
         user_id = user_info["id"]
+        
         print(f"✅ WebSocket authenticated for user: {user_id}, session: {session_id}")
         print(f"🔐 JWT token available: {'Yes' if jwt_token else 'No (test mode)'}")
         
         # Accept the WebSocket connection after authentication passes
         await websocket.accept()
         
-        # Now connect through the connection manager
-        connection_id = await connection_manager.connect(websocket, session_id)
+        # Connect through the concurrent connection manager
+        connection_id = await websocket_processor.handle_connection(websocket, session_id, user_id, {
+            "jwt_token": jwt_token,
+            "user_info": user_info
+        })
         print(f"✅ WebSocket connected successfully for session: {session_id}, connection: {connection_id}, user: {user_id}")
         
         while True:
@@ -77,25 +92,17 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
             msg["data"]["user_id"] = user_id
             msg["data"]["jwt_token"] = jwt_token
             
-            # Process message using the WebSocket processor
-            await websocket_processor.process_message(websocket, session_id, connection_id, msg)
+            # Process message using the concurrent WebSocket processor
+            await websocket_processor.process_message(websocket, session_id, connection_id, user_id, msg)
                     
     except WebSocketDisconnect:
         print(f"🔌 WebSocket disconnected for session: {session_id}, connection: {connection_id}")
         if connection_id:
-            connection_manager.disconnect(session_id, connection_id)
-            
-            # Notify other tabs about disconnection
-            await connection_manager.broadcast_to_session({
-                "type": "session_connection_update",
-                "connection_count": connection_manager.get_session_connection_count(session_id),
-                "message": f"Tab disconnected from session {session_id}"
-            }, session_id)
+            await websocket_processor.handle_disconnection(session_id, user_id, connection_id)
         
     except Exception as e:
         print(f"❌ WebSocket error for session {session_id}, connection {connection_id}: {e}")
         import traceback
         traceback.print_exc()
         if connection_id:
-            connection_manager.disconnect(session_id, connection_id)
-            connection_manager.set_session_busy(session_id, False)
+            await websocket_processor.handle_disconnection(session_id, user_id, connection_id)

@@ -104,6 +104,10 @@ class WebSocketAuth:
                         "email": payload.get("email"),
                         "role": payload.get("role", "authenticated")
                     }
+            except jwt.ExpiredSignatureError:
+                print(f"❌ JWT token expired - rejecting connection")
+                # Don't allow expired tokens - user must refresh
+                return None
             except jwt.InvalidTokenError as e:
                 print(f"❌ Supabase JWT manual decode failed: {e}")
             
@@ -118,6 +122,10 @@ class WebSocketAuth:
                         "email": payload.get("email"),
                         "role": payload.get("role", "user")
                     }
+            except jwt.ExpiredSignatureError:
+                print(f"❌ Custom JWT token expired - rejecting connection")
+                # Don't allow expired tokens - user must refresh
+                return None
             except jwt.InvalidTokenError as e:
                 print(f"❌ Custom JWT decode failed: {e}")
             
