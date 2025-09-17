@@ -1,4 +1,5 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
+import { supabase } from '../services/supabase';
 
 const API_BASE_URL = import.meta.env.VITE_APP_SERVER_URL;
 
@@ -9,6 +10,7 @@ interface AuthContextValue {
   loginWithAzure: () => Promise<void>;
   signOut: () => Promise<void>;
   getToken: () => string | null;
+  setUser: (user: any) => void;
 }
 
 
@@ -18,63 +20,63 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
-    // Check for stored access token on mount
-    const token = localStorage.getItem('access_token');
-    if (token) {
-      // Check if we've validated the token recently (within last 5 minutes)
-      const lastValidation = localStorage.getItem('token_last_validated');
-      const now = Date.now();
-      const fiveMinutes = 5 * 60 * 1000; // 5 minutes in milliseconds
-      
-      if (lastValidation && (now - parseInt(lastValidation)) < fiveMinutes) {
-        // Token was validated recently, skip validation and just set user
-        console.log('Token validated recently, skipping validation');
-        // Try to get user info from a previous successful validation
-        const cachedUser = localStorage.getItem('cached_user');
-        if (cachedUser) {
-          try {
-            setUser(JSON.parse(cachedUser));
-          } catch (e) {
-            console.warn('Failed to parse cached user data');
-          }
+    // Get initial session from Supabase
+    const getInitialSession = async () => {
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error) {
+          console.warn('Error getting initial session:', error);
+          return;
         }
-        return;
-      }
 
-      // Validate token with backend and get user info
-      fetch(`${API_BASE_URL}/api/auth/me`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      .then(response => {
-        if (response.ok) {
-          return response.json();
-        } else if (response.status === 401) {
-          // Only remove token on 401 Unauthorized (token is actually invalid)
-          console.warn('Token validation failed with 401, removing token');
+        if (session?.user) {
+          setUser({
+            id: session.user.id,
+            email: session.user.email,
+            name: session.user.user_metadata?.name || session.user.user_metadata?.full_name || '',
+            avatar_url: session.user.user_metadata?.avatar_url || '',
+            role: session.user.user_metadata?.role || 'user'
+          });
+
+          // Store the access token for backend API calls
+          localStorage.setItem('access_token', session.access_token);
+        }
+      } catch (error) {
+        console.warn('Error in getInitialSession:', error);
+      }
+    };
+
+    getInitialSession();
+
+    // Listen for auth state changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        console.log('Auth state changed:', event, session?.user?.email);
+
+        if (event === 'SIGNED_IN' && session?.user) {
+          setUser({
+            id: session.user.id,
+            email: session.user.email,
+            name: session.user.user_metadata?.name || session.user.user_metadata?.full_name || '',
+            avatar_url: session.user.user_metadata?.avatar_url || '',
+            role: session.user.user_metadata?.role || 'user'
+          });
+
+          // Store the access token for backend API calls
+          localStorage.setItem('access_token', session.access_token);
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null);
           localStorage.removeItem('access_token');
-          localStorage.removeItem('token_last_validated');
-          localStorage.removeItem('cached_user');
-          return null;
-        } else {
-          // For other errors (network, server errors), keep the token and try again later
-          console.warn(`Token validation failed with status ${response.status}, keeping token for retry`);
-          return null;
+        } else if (event === 'TOKEN_REFRESHED' && session?.user) {
+          // Update stored token when refreshed
+          localStorage.setItem('access_token', session.access_token);
         }
-      })
-      .then(data => {
-        if (data?.user) {
-          setUser(data.user);
-          // Cache the user data and validation timestamp
-          localStorage.setItem('cached_user', JSON.stringify(data.user));
-          localStorage.setItem('token_last_validated', now.toString());
-        }
-      })
-      .catch((error) => {
-        // Only log the error, don't remove token on network errors
-        console.warn('Token validation network error, keeping token:', error);
-        // Don't remove token on network errors - user might be offline
-      });
-    }
+      }
+    );
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
   const loginWithEmail = async (email: string, password: string) => {
@@ -83,12 +85,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password })
     });
-    
+
     if (!response.ok) {
       const errorData = await response.json();
       throw new Error(errorData.detail || 'Login failed');
     }
-    
+
     const data = await response.json();
     // Store the access token and clear any cached data
     localStorage.setItem('access_token', data.access_token);
@@ -106,12 +108,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, email, password })
     });
-    
+
     if (!response.ok) {
       const errorData = await response.json();
       throw new Error(errorData.detail || 'Registration failed');
     }
-    
+
     const data = await response.json();
     if (data.session?.access_token) {
       localStorage.setItem('access_token', data.session.access_token);
@@ -122,49 +124,64 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const loginWithAzure = async () => {
-    const response = await fetch(`${API_BASE_URL}/api/auth/oauth`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider: 'azure' })
-    });
-    
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.detail || 'Azure login failed');
-    }
-    
-    const data = await response.json();
-    if (data.url) window.location.href = data.url;
-  };
-
-  const signOut = async () => {
-    // Remove stored token and clear user state
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('token_last_validated');
-    localStorage.removeItem('cached_user');
-    setUser(null);
-    
-    // Optionally call backend logout endpoint
     try {
-      await fetch(`${API_BASE_URL}/api/auth/logout`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('access_token')}` }
+      console.log('Initiating Azure OAuth login...');
+      console.log('Using default Supabase redirect configuration');
+
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'azure',
+        options: {
+          scopes: 'email'
+        }  
       });
-    } catch (error) {
-      // Ignore logout endpoint errors since we're already clearing local state
-      console.log('Logout endpoint error (ignored):', error);
+
+    console.log('OAuth response:', { data, error });
+
+    if (error) {
+      console.error('Azure OAuth error:', error);
+      throw new Error(error.message || 'Azure login failed');
     }
-  };
 
-  const getToken = (): string | null => {
-    return localStorage.getItem('access_token');
-  };
+    if (data?.url) {
+      console.log('Redirecting to:', data.url);
+      // The redirect will happen automatically
+      // The onAuthStateChange listener will handle the session update
+    } else {
+      console.warn('No redirect URL received from Supabase');
+    }
+  } catch (error) {
+    console.error('Azure login error:', error);
+    throw error;
+  }
+};
 
-  return (
-    <AuthContext.Provider value={{ user, loginWithEmail, registerWithEmail, loginWithAzure, signOut, getToken }}>
-      {children}
-    </AuthContext.Provider>
-  );
+const signOut = async () => {
+  try {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      console.warn('Supabase signOut error:', error);
+    }
+
+    // Clear local state (this will also be handled by onAuthStateChange)
+    setUser(null);
+    localStorage.removeItem('access_token');
+  } catch (error) {
+    console.error('Sign out error:', error);
+    // Still clear local state even if Supabase signOut fails
+    setUser(null);
+    localStorage.removeItem('access_token');
+  }
+};
+
+const getToken = (): string | null => {
+  return localStorage.getItem('access_token');
+};
+
+return (
+  <AuthContext.Provider value={{ user, loginWithEmail, registerWithEmail, loginWithAzure, signOut, getToken, setUser }}>
+    {children}
+  </AuthContext.Provider>
+);
 };
 
 export const useAuth = (): AuthContextValue => {

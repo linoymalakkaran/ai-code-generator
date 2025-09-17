@@ -23,7 +23,6 @@ interface NavbarProps {
   onLogin?: (email: string, password: string) => void;
   onAzureLogin?: () => void;
   onRegister?: (name: string, email: string, password: string) => void;
-  onAzureRegister?: () => void;
 }
 
 const Navbar: React.FC<NavbarProps> = ({
@@ -32,8 +31,7 @@ const Navbar: React.FC<NavbarProps> = ({
   appName = "ADP Code",
   onLogin,
   onAzureLogin,
-  onRegister,
-  onAzureRegister
+  onRegister
 }) => {
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
@@ -149,7 +147,7 @@ const Navbar: React.FC<NavbarProps> = ({
                 Login
               </Button>
             </LoginDialog>
-            <RegisterDialog onRegister={onRegister || registerWithEmail} onAzureRegister={onAzureRegister || loginWithAzure}>
+            <RegisterDialog onRegister={onRegister || registerWithEmail}>
               <Button variant="default" size="sm" className={`${styles.registerButton} hover:shadow-lg`}>
                 Register
               </Button>
@@ -314,14 +312,6 @@ const Navbar: React.FC<NavbarProps> = ({
                       await onRegister(name, email, password);
                     } else {
                       await registerWithEmail(name, email, password);
-                    }
-                    closeMobileMenu();
-                  }}
-                  onAzureRegister={async () => {
-                    if (onAzureRegister) {
-                      await onAzureRegister();
-                    } else {
-                      await loginWithAzure();
                     }
                     closeMobileMenu();
                   }}

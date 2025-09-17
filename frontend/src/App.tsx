@@ -7,6 +7,7 @@ import Create from "./screens/Create";
 import Sessions from "./screens/Sessions";
 import Navbar from "./components/navbar";
 import PrivateRoute from './components/PrivateRoute';
+import AuthCallback from './components/auth/AuthCallback';
 import { useAuth } from './context/AuthContext';
 import { Toaster } from './components/ui/toaster';
 import styles from "./App.module.scss";
@@ -25,7 +26,6 @@ const App: React.FC = () => {
           onLogin={loginWithEmail}
           onAzureLogin={loginWithAzure}
           onRegister={registerWithEmail}
-          onAzureRegister={loginWithAzure}
         />
       )}
       <div className={styles.contentContainer}>
@@ -34,6 +34,12 @@ const App: React.FC = () => {
             path="/"
             element={
               <NewScreen />
+            }
+          />
+          <Route
+            path="/auth/callback"
+            element={
+              <AuthCallback />
             }
           />
           <Route

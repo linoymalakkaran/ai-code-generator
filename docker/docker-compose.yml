@@ -13,6 +13,7 @@ services:
       - SUPABASE_URL=https://hevbbsushbmmrhzmsrmz.supabase.co
       - SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhldmJic3VzaGJtbXJoem1zcm16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc2NTE2NDgsImV4cCI6MjA3MzIyNzY0OH0.wTgmluV1DSjgjJAsdBkkC4jAn5V8gAXYedKMmHcuD98
       - SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhldmJic3VzaGJtbXJoem1zcm16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc2NTE2NDgsImV4cCI6MjA3MzIyNzY0OH0.wTgmluV1DSjgjJAsdBkkC4jAn5V8gAXYedKMmHcuD98
+      - FRONTEND_URL=http://localhost:5173
       - USE_SUPABASE_SESSIONS=true  # Enable Supabase sessions
       - JWT_SECRET_KEY=AATrBblGrE2KhvGjI7S9OCcUAyCo8kp9NISrEjiQ5dY/VQ533zm3AoxoS1rBopl0V5simLPsE2VsIldot6YehQ==
       - SUPABASE_JWT_SECRET=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhldmJic3VzaGJtbXJoem1zcm16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc2NTE2NDgsImV4cCI6MjA3MzIyNzY0OH0.wTgmluV1DSjgjJAsdBkkC4jAn5V8gAXYedKMmHcuD98
@@ -46,6 +47,8 @@ services:
     environment:
       - VITE_APP_SERVER_URL=http://localhost:8000
       - VITE_API_BASE_URL=http://localhost:8000
+      - VITE_SUPABASE_URL=https://hevbbsushbmmrhzmsrmz.supabase.co/
+      - VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhldmJic3VzaGJtbXJoem1zcm16Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc2NTE2NDgsImV4cCI6MjA3MzIyNzY0OH0.wTgmluV1DSjgjJAsdBkkC4jAn5V8gAXYedKMmHcuD98
     volumes:
       - ../frontend/src:/app/src
       - ../frontend/public:/app/public

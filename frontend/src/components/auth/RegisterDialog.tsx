@@ -15,10 +15,9 @@ import { useToast } from "@/hooks/use-toast";
 interface RegisterDialogProps {
   children: React.ReactNode;
   onRegister?: (name: string, email: string, password: string) => void;
-  onAzureRegister?: () => void;
 }
 
-const RegisterDialog: React.FC<RegisterDialogProps> = ({ children, onRegister, onAzureRegister }) => {
+const RegisterDialog: React.FC<RegisterDialogProps> = ({ children, onRegister }) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,31 +27,6 @@ const RegisterDialog: React.FC<RegisterDialogProps> = ({ children, onRegister, o
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const { toast } = useToast();
 
-  const handleAzureRegister = async () => {
-    setIsLoading(true);
-    try {
-      if (onAzureRegister) {
-        await onAzureRegister();
-        toast({
-          title: "Registration successful",
-          description: "Your account has been created successfully.",
-          variant: "success",
-        });
-      } else {
-        console.log("Azure register clicked");
-      }
-      setOpen(false);
-    } catch (error) {
-      console.error("Azure register error:", error);
-      toast({
-        title: "Registration failed",
-        description: "There was an error creating your account. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const validateForm = () => {
     const newErrors: { [key: string]: string } = {};
@@ -116,30 +90,6 @@ const RegisterDialog: React.FC<RegisterDialogProps> = ({ children, onRegister, o
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-          {/* Azure Register Button */}
-          <div className="space-y-4">
-            <Button
-              type="button"
-              onClick={handleAzureRegister}
-              disabled={isLoading}
-              className="w-full bg-white border-2 border-blue-600 text-blue-600 hover:bg-blue-50 flex items-center justify-center gap-2"
-            >
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M11.4 24H0V12.6h11.4V24zM24 24H12.6V12.6H24V24zM11.4 11.4H0V0h11.4v11.4z"/>
-                <path d="M24 11.4H12.6V0H24v11.4z" fill="#00BCF2"/>
-              </svg>
-              Register with Microsoft Azure
-            </Button>
-            
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-gray-300" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-white px-2 text-gray-500">Or create account with email</span>
-              </div>
-            </div>
-          </div>
 
           <div className="space-y-2">
             <Label htmlFor="name" className="text-gray-700">

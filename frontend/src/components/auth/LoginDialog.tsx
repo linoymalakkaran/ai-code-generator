@@ -41,8 +41,8 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ children, onLogin, onAzureLog
       if (onAzureLogin) {
         await onAzureLogin();
         toast({
-          title: "Login successful",
-          description: "You have been logged in successfully.",
+          title: "Login",
+          description: "Please wait while we redirect you to the Azure login.",
           variant: "success",
         });
       } else {

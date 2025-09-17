@@ -107,7 +107,10 @@ async def oauth_login(request: OAuthRequest) -> Dict[str, Any]:
     """Initiate OAuth login."""
     try:
         response = supabase.auth.sign_in_with_oauth({
-            "provider": request.provider
+            "provider": request.provider,
+            "options": {
+                "redirect_to": f"{os.getenv('FRONTEND_URL', 'http://localhost:5173')}/auth/callback"
+            }
         })
         
         if response.url:
@@ -120,6 +123,41 @@ async def oauth_login(request: OAuthRequest) -> Dict[str, Any]:
             
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"OAuth login failed: {str(e)}")
+
+@router.get("/callback")
+async def oauth_callback(request: Request) -> Dict[str, Any]:
+    """Handle OAuth callback from Azure."""
+    try:
+        # Get the authorization code from the query parameters
+        code = request.query_params.get("code")
+        state = request.query_params.get("state")
+        
+        if not code:
+            raise HTTPException(status_code=400, detail="Missing authorization code")
+        
+        # Exchange the code for a session
+        response = supabase.auth.exchange_code_for_session({
+            "auth_code": code
+        })
+        
+        if response.session:
+            return {
+                "success": True,
+                "user": {
+                    "id": response.session.user.id,
+                    "email": response.session.user.email,
+                    "name": response.session.user.user_metadata.get("name", ""),
+                    "avatar_url": response.session.user.user_metadata.get("avatar_url", "")
+                },
+                "access_token": response.session.access_token,
+                "refresh_token": response.session.refresh_token,
+                "expires_at": response.session.expires_at
+            }
+        else:
+            raise HTTPException(status_code=400, detail="Failed to exchange code for session")
+            
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"OAuth callback failed: {str(e)}")
 
 @router.get("/token-info")
 async def get_token_info(credentials: HTTPAuthorizationCredentials = Depends(security)) -> Dict[str, Any]:
