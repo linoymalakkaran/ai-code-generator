@@ -57,7 +57,7 @@ async def check_session_exists(
     # Debug: Also try to load the session to see what happens
     if not exists:
         print(f"🔍 Session not found via exists(), trying load_session...")
-        session_data = agent.session_manager.load_session(session_id, user_id=current_user.id)
+        session_data = await agent.session_manager.load_session(session_id, user_id=current_user.id)
         print(f"📋 Load session result: {session_data is not None}")
         if session_data:
             print(f"📋 Session data keys: {list(session_data.keys()) if session_data else 'None'}")
@@ -76,7 +76,7 @@ async def get_session(
     if not agent.session_manager.session_exists(session_id, user_id=current_user.id):
         raise HTTPException(status_code=404, detail="Session not found or access denied")
     
-    session_data = agent.session_manager.load_session(session_id, user_id=current_user.id)
+    session_data = await agent.session_manager.load_session(session_id, user_id=current_user.id)
     
     if not session_data:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -141,7 +141,7 @@ async def download_project(
             raise HTTPException(status_code=404, detail="Session not found or access denied")
         
         # Get session data and create ZIP
-        session_data = agent.session_manager.load_session(session_id, user_id=current_user.id)
+        session_data = await agent.session_manager.load_session(session_id, user_id=current_user.id)
         if not session_data or "latest_result" not in session_data:
             raise HTTPException(status_code=404, detail="Session container not found")
             
@@ -192,7 +192,7 @@ async def delete_session(
             raise HTTPException(status_code=404, detail="Session not found or access denied")
         
         # Get session data to find container info
-        session_data = agent.session_manager.load_session(session_id, user_id=current_user.id)
+        session_data = await agent.session_manager.load_session(session_id, user_id=current_user.id)
         
         if session_data and "latest_result" in session_data:
             sandbox_id = session_data["latest_result"].get("sandbox_id")
