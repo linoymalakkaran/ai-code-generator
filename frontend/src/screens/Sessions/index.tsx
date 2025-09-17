@@ -1,6 +1,6 @@
 /**
  * Sessions Screen
- * Displays a list of user sessions with preview screenshots
+ * Displays a list of user sessions
  */
 
 import React, { useState, useEffect, useMemo } from 'react';

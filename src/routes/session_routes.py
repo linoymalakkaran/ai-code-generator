@@ -176,52 +176,6 @@ async def download_project(
         return Response(content=f"Error creating ZIP file: {str(e)}", status_code=500)
 
 
-@router.post("/{session_id}/screenshot")
-async def save_session_screenshot(
-    session_id: str,
-    screenshot_data: dict,
-    current_user=Depends(get_current_user),
-    agent: AgentService = Depends(get_user_authenticated_agent)
-):
-    """Save a screenshot to a session"""
-    try:
-        print(f"📸 Screenshot endpoint called for session {session_id}")
-        print(f"📸 User ID: {current_user.id}")
-        print(f"📸 Screenshot data keys: {list(screenshot_data.keys())}")
-        
-        preview_base64 = screenshot_data.get("preview_base64")
-        
-        if not preview_base64:
-            print("❌ No screenshot data provided")
-            return {"error": "No screenshot data provided"}, 400
-        
-        print(f"📸 Screenshot data length: {len(preview_base64)} characters")
-        
-        # Check if session exists first
-        session_exists = agent.session_manager.session_exists(session_id, str(current_user.id))
-        print(f"📸 Session exists: {session_exists}")
-        
-        if not session_exists:
-            print(f"❌ Session {session_id} does not exist for user {current_user.id}")
-            return {"error": f"Session {session_id} not found"}, 404
-        
-        # Update session with screenshot
-        success = await agent.save_session_screenshot(session_id, preview_base64, str(current_user.id))
-        
-        if success:
-            print(f"✅ Screenshot saved successfully for session {session_id}")
-            return {"message": "Screenshot saved successfully", "session_id": session_id}
-        else:
-            print(f"❌ Failed to save screenshot for session {session_id}")
-            return {"error": "Failed to save screenshot"}, 500
-            
-    except Exception as e:
-        print(f"❌ Error saving screenshot for session {session_id}: {e}")
-        import traceback
-        traceback.print_exc()
-        return {"error": f"Error saving screenshot: {str(e)}"}, 500
-
-
 @router.delete("/{session_id}")
 async def delete_session(
     session_id: str,

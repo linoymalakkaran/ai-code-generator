@@ -16,7 +16,6 @@ import { ComputerIcon, ExternalLink, Heart, Loader2, PhoneIcon, Play, RotateCcw,
 import styles from "./CreateScreen.module.scss";
 import { useAuth } from "../../context/AuthContext";
 import LoginDialog from "../../components/auth/LoginDialog";
-import { useAutoScreenshot } from "../../hooks/useAutoScreenshot";
 
 const DEVICE_SPECS = {
   mobile: { width: 390, height: 844 },
@@ -69,13 +68,6 @@ const Create = () => {
   const [isDownloading, setIsDownloading] = useState(false);
   const [isChatMode, setIsChatMode] = useState(false);
   const serverUrl = import.meta.env.VITE_APP_SERVER_URL;
-  // Auto-screenshot capture when iframe content is updated
-  const { captureLatestResult } = useAutoScreenshot({
-    sessionId: sessionId || '',
-    iframeUrl,
-    iframeReady,
-    enabled: !!sessionId && !!iframeUrl && iframeReady
-  });
 
   // Session validation effect
   useEffect(() => {
@@ -236,22 +228,10 @@ const Create = () => {
       if (typeof message.data.url === "string" && message.data.sandbox_id) {
         setIframeUrl(message.data.url);
         setIframeError(false);
-        // Trigger screenshot capture after iframe URL is set
-        setTimeout(() => {
-          if (sessionId) {
-            captureLatestResult();
-          }
-        }, 5000); // Wait 5 seconds for iframe to load
       } else if (typeof message.data.container_url === "string") {
         // Handle new container-based URL
         setIframeUrl(message.data.container_url);
         setIframeError(false);
-        // Trigger screenshot capture after iframe URL is set
-        setTimeout(() => {
-          if (sessionId) {
-            captureLatestResult();
-          }
-        }, 5000); // Wait 5 seconds for iframe to load
       }
 
       // Check if sandbox already exists
@@ -428,12 +408,6 @@ const Create = () => {
         });
       }
       
-      // Capture screenshot when AI finishes processing
-      setTimeout(() => {
-        if (sessionId) {
-          captureLatestResult();
-        }
-      }, 2000); // Wait 2 seconds for final result to be ready
     },
 
     [MessageType.UPDATE_IN_PROGRESS]: (message: Message) => {
@@ -560,12 +534,6 @@ const Create = () => {
       });
       refreshIframe();
       
-      // Capture screenshot after update is completed and iframe is refreshed
-      setTimeout(() => {
-        if (sessionId) {
-          captureLatestResult();
-        }
-      }, 3000); // Wait 3 seconds for iframe to refresh and load new content
     },
 
     [MessageType.LOAD_CODE]: (message: Message) => {
